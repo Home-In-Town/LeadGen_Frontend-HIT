@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatInr, formatQuantity, formatMonthLabel, shareOf, formatShare, basisLabel, basisKeys,
-  COMPONENT_META, componentLabel, providerLabel,
+  COMPONENT_META, BASIS_META, componentLabel, providerLabel,
 } from './costFormat';
 
 describe('formatInr', () => {
@@ -39,6 +39,11 @@ describe('labels', () => {
     expect(basisKeys({ metered: 2, estimated: 0 })).toEqual(['metered']);
     expect(basisKeys(null)).toEqual([]);
   });
+  it('labels platform usage without exposing cost wording', () => {
+    expect(COMPONENT_META.infra.label).toBe('Platform usage');
+    for (const b of ['metered', 'estimated', 'allocated']) expect(BASIS_META[b].hint).not.toMatch(/provider|bill|actual/i);
+  });
+
   it('labels providers', () => {
     expect(providerLabel(null)).toBe('Agent default');
     expect(providerLabel('sarvam')).toBe('Sarvam');

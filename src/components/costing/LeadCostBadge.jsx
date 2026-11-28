@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getLeadCost, getLeadCostEvents } from '../../api';
 import {
-  formatInr, formatUsd, formatQuantity, formatShare, basisKeys, BASIS_META,
+  formatInr, formatQuantity, formatShare, basisKeys, BASIS_META,
   COMPONENT_META, providerLabel,
 } from './costFormat';
 
@@ -80,7 +80,7 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="What this lead has cost so far"
+        title="Credits used by this lead so far"
         className="px-2 py-0.5 text-[10px] font-bold rounded border border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300 hover:bg-emerald-100"
         data-testid="lead-cost-pill"
       >
@@ -88,9 +88,9 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
       </button>
       {open && (
         <div role="dialog" aria-label="Lead cost breakdown" className="absolute left-0 top-full mt-2 z-30 w-80 max-w-[90vw] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-xl p-4 text-xs text-slate-700 dark:text-slate-200">
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Cost of this lead</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Credits used by this lead</p>
           <p className="text-lg font-black text-slate-900 dark:text-white">{formatInr(cost.totalInr)}</p>
-          <p className="text-[10px] text-slate-400 mb-2">At our actual cost, excluding GST, no markup.</p>
+          <p className="text-[10px] text-slate-400 mb-2">Credits used, excluding GST.</p>
           {pm?.events > 0 && <p className="text-[11px] text-amber-600 mb-2">{pm.events} events are not priced yet; this may be low.</p>}
           {comps.length === 0 ? <p className="text-slate-500">No usage recorded yet.</p> : (
             <table className="w-full">
@@ -118,7 +118,7 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
               <p key={i} className="text-slate-500">Voice: {v.voice || 'Default'} ({providerLabel(v.provider)})</p>
             ))}
             <p>WhatsApp templates sent: <b>{wa.templatesSent}</b></p>
-            {cost.infraIncluded && <p className="text-slate-400">Infra is allocated, not metered.</p>}
+            {cost.infraIncluded && <p className="text-slate-400">Platform usage is shared per interaction.</p>}
           </div>
           <div className="mt-2">
             {events === null ? (
@@ -129,7 +129,7 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
                 {events.map((e, i) => (
                   <div key={`${e.ts}-${i}`} className="flex justify-between gap-2 py-0.5 border-t border-slate-100 dark:border-white/5">
                     <span className="truncate">{new Date(e.ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {COMPONENT_META[e.component]?.label || e.component}</span>
-                    <span className="whitespace-nowrap">{e.origUsd != null ? `${formatUsd(e.origUsd)} → ` : ''}{formatInr(e.costInr)}</span>
+                    <span className="whitespace-nowrap">{formatInr(e.costInr)}</span>
                   </div>
                 ))}
                 {evError && <p className="text-red-500">Could not load events.</p>}

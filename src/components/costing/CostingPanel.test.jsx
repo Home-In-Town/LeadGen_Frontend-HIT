@@ -17,7 +17,7 @@ const summary = (over = {}) => ({
   byComponent: [
     { component: 'whatsapp', label: 'WhatsApp (Meta)', costInr: 60, events: 10, units: { messages: 10 }, basis: { estimated: 60 }, priceNote: 'Paid by you directly to Meta from your WhatsApp account.' },
     { component: 'tts', label: 'Text to speech', costInr: 40, events: 5, units: { chars: 5000 }, basis: { metered: 40 } },
-    { component: 'infra', label: 'Infra (allocated)', costInr: 10, events: 0, units: { interactions: 20 }, basis: 'allocated', rate: { month: '2026-09', status: 'provisional', inrPerUnit: 0.5 } },
+    { component: 'infra', label: 'Platform usage', costInr: 10, events: 0, units: { interactions: 20 }, basis: 'allocated', rate: { status: 'provisional' } },
   ],
   byVoice: [{ voice: 'priya', provider: 'sarvam', calls: 3, chars: 5000, costInr: 40 }],
   talk: { calls: 3, seconds: 600, minutes: 10 },
@@ -25,12 +25,13 @@ const summary = (over = {}) => ({
   daily: [{ day: '2026-10-29', totalInr: 50, byComponent: { whatsapp: 30, tts: 20 } }, { day: '2026-10-30', totalInr: 73.45, byComponent: { whatsapp: 30, tts: 20, infra: 10 } }],
   bySource: [{ source: 'facebook', costInr: 100, leads: 4 }], byProject: [{ projectId: 'p1', projectName: 'Green Park', costInr: 90, leads: 3 }],
   topLeads: [{ leadId: 'L1', name: 'Asha Rao', costInr: 12.5 }],
-  priceMissing: { events: 0, components: [], fx: false },
+  priceMissing: { events: 0, components: [], rateMissing: false },
+  adjustments: [{ day: '2026-10-12', label: 'Goodwill credit', amountInr: -5 }], adjustmentsInr: -5,
   ...over,
 });
 const monthData = (over = {}) => ({
   month: '2026-10', days: [{ day: '2026-10-30', totalInr: 73.45, byComponent: { whatsapp: 30 } }, { day: '2026-10-31', totalInr: 50, byComponent: {}, projected: true }],
-  mtdInr: 123.45, byBasis: {}, byComponent: [], infraRate: { month: '2026-09', status: 'provisional', inrPerUnit: 0.5 },
+  mtdInr: 123.45, byBasis: {}, byComponent: [], infraRate: { status: 'provisional' },
   projection: { projectedTotalInr: 400, lowInr: 300, highInr: 500, method: 'run-rate-7d', confidence: 'medium', basisNote: 'Based on your average daily cost.', label: 'estimate' },
   ...over,
 });
@@ -46,7 +47,7 @@ beforeEach(() => {
   getCostSummary.mockImplementation(() => ok(summary()));
   getCostMonth.mockImplementation(() => ok(monthData()));
   getCostMonths.mockImplementation(() => ok(monthsList));
-  getCostPrices.mockImplementation(() => ok({ prices: [], infra: { month: null, status: 'pending', inrPerUnit: 0 }, methodology: 'Costs are our actual provider rates.' }));
+  getCostPrices.mockImplementation(() => ok({ rates: [{ component: 'tts', subKey: '', label: 'Text to speech', unit: 'per 1,000 characters', rateInr: 1.5 }], methodology: 'Credits are charged at your rates.' }));
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -100,7 +101,7 @@ describe('CostingPanel', () => {
     expect(screen.getByText('10 min')).toBeTruthy();
     expect(screen.getByText('Templates sent')).toBeTruthy();
     expect(screen.getByText('Asha Rao').closest('a').getAttribute('href')).toBe('/lead/L1');
-    expect(screen.getByText(/Allocated estimate, Sep 2026 rate, provisional/)).toBeTruthy();
+    expect(screen.getByText(/Shared per interaction, provisional/)).toBeTruthy();
   });
 
   it('month selector loads that month and hides the projection', async () => {
@@ -128,11 +129,39 @@ describe('CostingPanel', () => {
     });
   });
 
-  it('shows price-missing and FX notices', async () => {
-    getCostSummary.mockImplementation(() => ok(summary({ priceMissing: { events: 3, components: ['llm'], fx: true } })));
+  it('shows price-missing and rate-missing notices', async () => {
+    getCostSummary.mockImplementation(() => ok(summary({ priceMissing: { events: 3, components: ['llm'], rateMissing: true } })));
     renderPanel();
     expect(await screen.findByText(/3 events are not priced yet; totals may be low/)).toBeTruthy();
-    expect(screen.getByText(/USD rates missing for some days/)).toBeTruthy();
+    expect(screen.getByText(/A rate is missing for some usage/)).toBeTruthy();
+  });
+
+  it('lists adjustments without re-summing the total', async () => {
+    renderPanel();
+    const box = await screen.findByTestId('adjustments');
+    expect(box.textContent).toMatch(/Adjustments/);
+    expect(box.textContent).toMatch(/Goodwill credit/);
+    expect(box.textContent).toMatch(/-₹5\.00/);
+    expect(screen.getByTestId('total-inr').textContent).toBe('₹123.45');
+  });
+
+  it('Your rates modal lists sell rates and an empty state', async () => {
+    renderPanel();
+    await screen.findByTestId('total-inr');
+    fireEvent.click(screen.getByText('Your rates'));
+    expect(await screen.findByText('per 1,000 characters')).toBeTruthy();
+    expect(screen.getByText('₹1.50')).toBeTruthy();
+    fireEvent.click(screen.getByText('Close'));
+    getCostPrices.mockImplementation(() => ok({ rates: [], methodology: '' }));
+    fireEvent.click(screen.getByText('Your rates'));
+    expect(await screen.findByText(/no fixed per-unit rates apply/)).toBeTruthy();
+  });
+
+  it('never shows cost-side wording', async () => {
+    const { container } = renderPanel();
+    await screen.findByTestId('total-inr');
+    expect(container.textContent).toMatch(/Credits used/);
+    expect(container.textContent).not.toMatch(/actual cost|no markup|markup|profit|margin|provider rate/i);
   });
 
   it('polls while visible and stops after unmount', async () => {

@@ -63,7 +63,7 @@ function StackedBar({ components, total }) {
   const widths = items.map((c) => shareOf(c.costInr, total));
   const offsets = widths.map((_, i) => widths.slice(0, i).reduce((s, w) => s + w, 0));
   return (
-    <svg viewBox="0 0 100 6" preserveAspectRatio="none" className="w-full h-3 rounded-full overflow-hidden" role="img" aria-label="Cost by component">
+    <svg viewBox="0 0 100 6" preserveAspectRatio="none" className="w-full h-3 rounded-full overflow-hidden" role="img" aria-label="Charges by component">
       {items.map((c, i) => (
         <rect key={c.component} x={offsets[i]} y="0" width={widths[i]} height="6" fill={componentColor(c.component)}>
           <title>{`${componentLabel(c.component)}: ${formatInr(c.costInr)}`}</title>
@@ -125,6 +125,8 @@ function DailyTrend({ days, isCurrentMonth }) {
   );
 }
 
+// Shows only what the owner is charged per unit. The backend sends `rates` (fixed sell rates for this owner);
+// previously this modal listed provider base prices and our infra rate, which exposed our cost to customers.
 function PricesModal({ onClose }) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
   useEffect(() => {
@@ -140,47 +142,40 @@ function PricesModal({ onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const { data } = state;
+  const rates = data?.rates || [];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="How we calculate">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Your rates">
       <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-5">
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-sm font-bold text-slate-900 dark:text-white">How we calculate</h4>
+          <h4 className="text-sm font-bold text-slate-900 dark:text-white">Your rates</h4>
           <button type="button" onClick={onClose} className="text-xs font-bold text-slate-500 hover:text-slate-800">Close</button>
         </div>
         {state.loading && <p className="text-xs text-slate-500">Loading...</p>}
         {state.error && <p className="text-xs text-red-500">{state.error}</p>}
         {data && (
           <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-            <p>{data.methodology}</p>
-            {data.infra && (
-              <p>
-                Infra rate: <b>{formatInr(data.infra.inrPerUnit)}</b> per interaction ({data.infra.status}
-                {data.infra.month ? `, ${formatMonthLabel(data.infra.month)} rate` : ', pending first calibration'}).
-              </p>
+            {data.methodology && <p>{data.methodology}</p>}
+            {rates.length === 0 ? (
+              <p>Rates follow your plan; no fixed per-unit rates apply.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400">
+                    <th className="py-1 pr-2">Item</th><th className="pr-2">Unit</th><th className="text-right">Rate</th>
+                  </tr></thead>
+                  <tbody>
+                    {rates.map((r, i) => (
+                      <tr key={`${r.component}-${r.subKey || ''}-${i}`} className="border-t border-slate-100 dark:border-white/5 align-top">
+                        <td className="py-1 pr-2">{r.label || componentLabel(r.component)}</td>
+                        <td className="pr-2">{r.unit}</td>
+                        <td className="text-right font-semibold">{formatInr(r.rateInr)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400">
-                  <th className="py-1 pr-2">Item</th><th className="pr-2">Billed in</th><th className="pr-2">Rate</th><th className="pr-2">Effective</th><th>Source</th>
-                </tr></thead>
-                <tbody>
-                  {(data.prices || []).map((p) => (
-                    <tr key={p.key} className="border-t border-slate-100 dark:border-white/5 align-top">
-                      <td className="py-1 pr-2">{componentLabel(p.component)} · {p.provider}{p.variant ? ` · ${p.variant}` : ''}</td>
-                      <td className="pr-2">{p.currency}</td>
-                      <td className="pr-2">
-                        {p.status === 'confirmed' && p.amounts
-                          ? Object.entries(p.amounts).map(([k, v]) => `${k}: ${v}${p.unitSize?.[k] ? ` per ${p.unitSize[k]}` : ''}`).join(', ')
-                          : 'not yet priced'}
-                      </td>
-                      <td className="pr-2">{p.effectiveFrom ? String(p.effectiveFrom).slice(0, 10) : ''}</td>
-                      <td>{p.sourceUrl ? <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-primary underline">source</a> : ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-slate-400">Excluding GST. At our actual cost, no markup.</p>
+            <p className="text-slate-400">Excluding GST.</p>
           </div>
         )}
       </div>
@@ -195,7 +190,7 @@ function Totals({ summary }) {
   return (
     <div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className={subCard}><p className="text-[10px] uppercase tracking-wider text-slate-400">Total</p><p className="text-xl font-black text-slate-900 dark:text-white" data-testid="total-inr">{formatInr(t)}</p></div>
+        <div className={subCard}><p className="text-[10px] uppercase tracking-wider text-slate-400">Credits used</p><p className="text-xl font-black text-slate-900 dark:text-white" data-testid="total-inr">{formatInr(t)}</p></div>
         {['metered', 'estimated', 'allocated'].map((b) => (
           <div key={b} className={subCard}>
             <p className="text-[10px] uppercase tracking-wider"><BasisTag basis={b} /></p>
@@ -205,6 +200,25 @@ function Totals({ summary }) {
       </div>
       <p className="text-[11px] text-slate-500 mt-2">{Math.round(est)}% of this total is estimated.</p>
     </div>
+  );
+}
+
+// Owner-visible adjustments (credits, discounts, extra charges). `totalInr` from the backend already includes
+// them, so this block only lists them and never re-sums.
+function Adjustments({ items, totalInr }) {
+  if (!items?.length) return null;
+  return (
+    <Section title="Adjustments">
+      <div className={subCard} data-testid="adjustments">
+        <p className="text-xs text-slate-600 dark:text-slate-300 mb-1">Adjustments <b>{formatInr(totalInr)}</b> (included in the total above)</p>
+        {items.map((a, i) => (
+          <div key={`${a.day}-${i}`} className="flex justify-between text-xs py-0.5">
+            <span className="truncate pr-2">{formatDayLabel(a.day)} · {a.label}</span>
+            <span className="font-semibold">{formatInr(a.amountInr)}</span>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -238,7 +252,7 @@ function Breakdown({ summary }) {
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-xs text-left">
           <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400">
-            <th className="py-1 pr-2">Component</th><th className="pr-2">Quantity</th><th className="pr-2 text-right">Cost</th><th className="pr-2 text-right">Share</th><th>Basis</th>
+            <th className="py-1 pr-2">Component</th><th className="pr-2">Quantity</th><th className="pr-2 text-right">Charged</th><th className="pr-2 text-right">Share</th><th>Basis</th>
           </tr></thead>
           <tbody>
             {comps.map((c) => {
@@ -251,7 +265,7 @@ function Breakdown({ summary }) {
                     {c.priceNote && <p className="text-[10px] text-slate-400 mt-0.5 max-w-xs">{c.priceNote}</p>}
                     {c.component === 'infra' && (
                       <p className="text-[10px] text-slate-400 mt-0.5">
-                        {pending ? 'Pending first calibration' : `Allocated estimate, ${formatMonthLabel(c.rate?.month)} rate, ${c.rate?.status || 'provisional'}`}
+                        {pending ? 'Pending first calibration' : `Shared per interaction, ${c.rate?.status || 'provisional'}`}
                       </p>
                     )}
                     {c.priceMissing > 0 && <p className="text-[10px] text-amber-600 mt-0.5">{c.priceMissing} events not priced yet</p>}
@@ -279,7 +293,7 @@ function VoiceSection({ summary }) {
       <div className={subCard}><p className="text-[10px] uppercase tracking-wider text-slate-400">Talk time</p><p className="text-lg font-bold">{talk.minutes} min</p></div>
       <div className={`${subCard} sm:col-span-3 overflow-x-auto`}>
         <table className="w-full text-xs text-left">
-          <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400"><th className="py-1">Voice</th><th>Provider</th><th className="text-right">Calls</th><th className="text-right">Characters</th><th className="text-right">Cost</th></tr></thead>
+          <thead><tr className="text-[10px] uppercase tracking-wider text-slate-400"><th className="py-1">Voice</th><th>Provider</th><th className="text-right">Calls</th><th className="text-right">Characters</th><th className="text-right">Charged</th></tr></thead>
           <tbody>
             {voices.length === 0 && <tr><td colSpan="5" className="py-2 text-slate-500">No voice usage in this period.</td></tr>}
             {voices.map((v, i) => (
@@ -407,9 +421,9 @@ export default function CostingPanel() {
           <span className="material-symbols-outlined text-lg text-primary">receipt_long</span>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Costing / Usage</h3>
         </div>
-        <button type="button" onClick={() => setShowPrices(true)} className="text-[11px] font-bold text-primary underline">How we calculate</button>
+        <button type="button" onClick={() => setShowPrices(true)} className="text-[11px] font-bold text-primary underline">Your rates</button>
       </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">What your account has used, at our actual cost in INR. Excluding GST. At our actual cost, no markup.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">Credits used by your account, in INR, excluding GST.</p>
 
       <div className="flex flex-wrap gap-2 items-center mb-2">
         {RANGES.map((r) => (
@@ -457,7 +471,7 @@ export default function CostingPanel() {
           {pm?.events > 0 && (
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300" role="status">
               {pm.events} events are not priced yet; totals may be low.
-              {pm.fx && ' USD rates missing for some days.'}
+              {pm.rateMissing && ' A rate is missing for some usage.'}
             </div>
           )}
 
@@ -466,13 +480,15 @@ export default function CostingPanel() {
           ) : (
             <>
               <Section title="Totals"><Totals summary={summary} /></Section>
+              <Adjustments items={summary.adjustments} totalInr={summary.adjustmentsInr} />
               {!isPast && <Section title="Month to date and projection"><Projection month={monthData} /></Section>}
               {isPast && monthData && (
                 <Section title={`${formatMonthLabel(month)} final`}>
                   <div className={subCard}><p className="text-lg font-black">{formatInr(monthData.mtdInr)}</p>
-                    <p className="text-[11px] text-slate-500">Infra rate: {monthData.infraRate?.status === 'final' ? 'final' : monthData.infraRate?.status === 'pending' ? 'pending first calibration' : 'provisional'}</p></div>
+                    <p className="text-[11px] text-slate-500">Platform usage: {monthData.infraRate?.status === 'final' ? 'final' : monthData.infraRate?.status === 'pending' ? 'pending first calibration' : 'provisional'}</p></div>
                 </Section>
               )}
+              {isPast && <Adjustments items={monthData?.adjustments} totalInr={monthData?.adjustmentsInr} />}
               <Section title="Where the money went"><Breakdown summary={summary} /></Section>
               <Section title="Daily trend"><DailyTrend days={days} isCurrentMonth={mode === 'month' && month === current} /></Section>
               <Section title="Voice and talk time"><VoiceSection summary={summary} /></Section>

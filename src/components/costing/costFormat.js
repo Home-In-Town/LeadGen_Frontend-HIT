@@ -14,11 +14,6 @@ export function formatInr(n) {
   return `${v < 0 ? '-' : ''}₹${abs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function formatUsd(n) {
-  const v = num(n);
-  return `$${v.toFixed(v !== 0 && Math.abs(v) < 1 ? 4 : 2)}`;
-}
-
 // Tailwind classes are written out in full so the compiler can see them.
 export const COMPONENT_META = {
   whatsapp: { label: 'WhatsApp (Meta)', color: '#25D366', bar: 'bg-[#25D366]' },
@@ -28,7 +23,7 @@ export const COMPONENT_META = {
   telephony: { label: 'Telephony (talk time)', color: '#EF4444', bar: 'bg-red-500' },
   email: { label: 'Email', color: '#06B6D4', bar: 'bg-cyan-500' },
   otp: { label: 'OTP SMS', color: '#EC4899', bar: 'bg-pink-500' },
-  infra: { label: 'Infra (allocated)', color: '#64748B', bar: 'bg-slate-500' },
+  infra: { label: 'Platform usage', color: '#64748B', bar: 'bg-slate-500' },
 };
 export const COMPONENT_ORDER = ['whatsapp', 'llm', 'tts', 'stt', 'telephony', 'email', 'otp', 'infra'];
 
@@ -40,9 +35,9 @@ export function componentColor(key) {
 }
 
 export const BASIS_META = {
-  metered: { label: 'Metered', swatch: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', hint: 'Exact usage reported by the provider' },
-  estimated: { label: 'Estimated', swatch: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', hint: 'Calculated from call duration or history, not reported by the provider' },
-  allocated: { label: 'Allocated', swatch: 'bg-slate-500', text: 'text-slate-600 dark:text-slate-300', hint: 'Our monthly infrastructure bill shared per interaction' },
+  metered: { label: 'Metered', swatch: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', hint: 'Exact usage recorded' },
+  estimated: { label: 'Estimated', swatch: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', hint: 'Calculated from call duration or history' },
+  allocated: { label: 'Allocated', swatch: 'bg-slate-500', text: 'text-slate-600 dark:text-slate-300', hint: 'Platform usage shared per interaction' },
 };
 
 export function basisLabel(basis) {
