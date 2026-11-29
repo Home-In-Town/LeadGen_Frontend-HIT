@@ -1,0 +1,42 @@
+import axios from 'axios';
+import { API_ORIGIN } from '../utils/env';
+
+// Separate client on purpose. The owner client in src/api.js sends every 401 to /login and uses the owner
+// session; the admin panel has its own cookie (oe_admin) and must never touch either.
+// X-Requested-With is the backend's CSRF guard for non-GET admin requests.
+const client = axios.create({
+  baseURL: `${API_ORIGIN}/api/admin`,
+  withCredentials: true,
+  headers: { 'X-Requested-With': 'oe-admin' },
+});
+
+let onUnauthorized = null;
+export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
+
+// A 401 on a normal call means the admin session ended: tell the auth context, which routes to /admin/login.
+// Login and change-PIN also answer 401 for a wrong PIN; those pass `noSessionEnd` so a typo does not log out.
+client.interceptors.response.use(
+  (r) => r,
+  (error) => {
+    if (error.response?.status === 401 && !error.config?.noSessionEnd && onUnauthorized) onUnauthorized();
+    return Promise.reject(error);
+  },
+);
+
+const quiet = { noSessionEnd: true };
+
+export const adminLogin = (phone, pin) => client.post('/auth/login', { phone, pin }, quiet);
+export const adminMe = () => client.get('/auth/me', quiet);
+export const adminLogout = () => client.post('/auth/logout', {}, quiet);
+export const adminChangePin = (currentPin, newPin) => client.post('/auth/change-pin', { currentPin, newPin }, quiet);
+
+export const getPricing = () => client.get('/pricing');
+export const saveRule = (body) => client.post('/pricing/rules', body);
+export const getOwnerOverrides = (ownerId) => client.get(`/pricing/owners/${encodeURIComponent(ownerId)}`);
+export const searchOwners = (search) => client.get('/owners', { params: { search } });
+
+export const getDashboard = (params) => client.get('/dashboard', { params });
+
+export const listEntries = (params) => client.get('/entries', { params });
+export const createEntry = (body) => client.post('/entries', body);
+export const reverseEntry = (id, note) => client.post(`/entries/${encodeURIComponent(id)}/reverse`, { note });

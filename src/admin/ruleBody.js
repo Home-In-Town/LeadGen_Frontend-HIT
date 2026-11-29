@@ -1,0 +1,68 @@
+// Pure builder and validator for POST /pricing/rules. Mirrors the backend contract so the form can block
+// bad input before a round trip; the server stays the authority.
+
+const decimalsOk = (s, max) => new RegExp(`^\\d+(\\.\\d{1,${max}})?$`).test(s);
+
+// The datetime-local value has no zone. The admin works in IST and the backend buckets by IST,
+// so read it as IST instead of the browser zone.
+export function localIstToIso(local) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local || '')) return null;
+  const t = Date.parse(`${local}:00+05:30`);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+// min attribute for the picker: now in IST, to the minute, rounded up so it is never in the past.
+export function minLocalIst(nowMs = Date.now()) {
+  const up = Math.ceil(nowMs / 60000) * 60000;
+  return new Date(up + 5.5 * 3600 * 1000).toISOString().slice(0, 16);
+}
+
+// input: {scope, ownerId, component, subKey, mode:'fixed'|'percent', value, valueOut, when:'now'|'later', local, note}
+// returns {body, errors}. `body` is null when there are errors.
+export function buildRuleBody(input, nowMs = Date.now()) {
+  const errors = {};
+  const { scope, ownerId, component, subKey = '', mode, value, valueOut, when, local } = input;
+  const note = (input.note || '').trim();
+  const body = { scope, component, subKey, mode };
+  if (scope === 'owner') {
+    if (!ownerId) errors.ownerId = 'Pick an owner';
+    body.ownerId = ownerId;
+  }
+
+  if (mode === 'percent') {
+    const s = String(value ?? '').trim();
+    if (!/^-?\d+(\.\d{1,2})?$/.test(s)) errors.value = 'Enter a percent with up to 2 decimals';
+    else {
+      const bp = Math.round(parseFloat(s) * 100);
+      if (bp < -10000 || bp > 100000) errors.value = 'Percent must be between -100 and 1000';
+      else body.percentBp = bp;
+    }
+  } else if (mode === 'fixed') {
+    if (component === 'llm') {
+      const a = String(value ?? '').trim();
+      const b = String(valueOut ?? '').trim();
+      if (!decimalsOk(a, 4)) errors.value = 'Enter an INR rate with up to 4 decimals';
+      if (!decimalsOk(b, 4)) errors.valueOut = 'Enter an INR rate with up to 4 decimals';
+      if (!errors.value && !errors.valueOut) body.fixed = { perMTokInInr: parseFloat(a), perMTokOutInr: parseFloat(b) };
+    } else {
+      const s = String(value ?? '').trim();
+      if (!decimalsOk(s, 4)) errors.value = 'Enter an INR rate with up to 4 decimals';
+      else body.fixed = { perUnitInr: parseFloat(s) };
+    }
+  } else {
+    errors.mode = 'Pick fixed or percent';
+  }
+
+  if (when === 'later') {
+    const iso = localIstToIso(local);
+    if (!iso) errors.effectiveFrom = 'Pick a date and time';
+    else if (Date.parse(iso) < nowMs) errors.effectiveFrom = 'Effective time cannot be in the past';
+    else body.effectiveFrom = iso;
+  }
+  // 'now' sends no effectiveFrom: the server uses now + 30 s.
+
+  if (note.length < 3 || note.length > 500) errors.note = 'Note must be 3 to 500 characters';
+  body.note = note;
+
+  return Object.keys(errors).length ? { body: null, errors } : { body, errors };
+}
