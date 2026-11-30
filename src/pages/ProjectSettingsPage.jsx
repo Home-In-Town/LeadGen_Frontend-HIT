@@ -18,6 +18,7 @@ import {
 } from '../api';
 import { KIND_LABEL, friendlyTemplateName as sharedFriendlyName } from '../utils/templateNames';
 import TemplateImagePicker from '../components/project/TemplateImagePicker';
+import PriyaAgentTab from '../components/project/PriyaAgentTab';
 import { buildHeaderImages, buildResubmitBody } from '../components/project/templateImageUtils';
 
 // The 15 need-based templates (one-month ladder). `label` is what the client sees,
@@ -102,6 +103,7 @@ const TABS = [
   { id: 'settings', label: 'Automation', icon: 'settings_suggest' },
   { id: 'templates', label: 'WhatsApp Templates', icon: 'chat' },
   { id: 'campaigns', label: 'Linked Sources', icon: 'campaign' },
+  { id: 'priya', label: 'Priya Voice Agent', icon: 'record_voice_over' },
 ];
 
 const ProjectSettingsPage = () => {
@@ -886,6 +888,11 @@ const ProjectSettingsPage = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* ═══════ Priya Voice Agent Tab (homeintown.ai) ═══════ */}
+      {tab === 'priya' && (
+        <PriyaAgentTab hitProjectId={hitProjectId} projectName={project.projectName} addToast={addToast} />
       )}
 
       {/* ═══════ Linked Sources Tab ═══════ */}

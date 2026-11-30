@@ -66,6 +66,15 @@ const WebConversationSection = ({ leadId, socket }) => {
             <span className="font-semibold text-slate-700 dark:text-slate-300">{c.projectName || c.projectSlug || 'Website visit'}</span>
             <span>{formatWhen(c.startedAt)}</span>
           </div>
+          {(c.answers || []).length > 0 && (
+            <div className="flex flex-wrap gap-2 px-4 pt-3" data-testid="web-answers">
+              {c.answers.map((a, i) => (
+                <span key={`${c.sessionId}-a-${i}`} title={a.question} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 text-xs text-emerald-800 dark:text-emerald-300">
+                  <b>{a.key}:</b> {a.answer}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="p-4 space-y-2 max-h-96 overflow-y-auto">
             {(c.messages || []).length === 0 && <p className="text-xs text-slate-400">Opened the page, no messages.</p>}
             {(c.messages || []).map((m, i) => (

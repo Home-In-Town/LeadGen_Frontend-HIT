@@ -297,6 +297,9 @@ export const listProjects            = ()                   => projectApi.get(''
 export const getProjectDetails       = (hitProjectId)       => projectApi.get(`/${hitProjectId}`);
 export const getProjectSettings      = (hitProjectId)       => projectApi.get(`/${hitProjectId}/settings`);
 export const updateProjectSettings   = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/settings`, data);
+// Priya (homeintown.ai voice agent) for this project
+export const getProjectPriya         = (hitProjectId)       => projectApi.get(`/${hitProjectId}/priya`);
+export const updateProjectPriya      = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/priya`, data);
 export const getProjectCampaigns     = (hitProjectId)       => projectApi.get(`/${hitProjectId}/campaigns`);
 export const getProjectLeads         = (hitProjectId, params) => projectApi.get(`/${hitProjectId}/leads`, { params });
 export const uploadProjectCampaign   = (hitProjectId, file, name) => {
