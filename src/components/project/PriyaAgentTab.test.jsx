@@ -35,7 +35,7 @@ describe('PriyaAgentTab', () => {
     expect(id).toBe('P1');
     expect(body.enabled).toBe(true);
     expect(body.greeting).toContain('Shiv Kailasa');
-    expect(body.leadQuestions.map((q) => q.key)).toEqual(['Budget', 'Requirement', 'Timeline', 'Site visit']);
+    expect(body.leadQuestions.map((q) => q.key)).toEqual(['Interest', 'Budget', 'Requirement', 'Timeline', 'Site visit']);
     expect(body.faqs).toEqual([{ question: 'लोन मिलेगा?', answer: 'हाँ, 90% तक।' }]);
     expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Saved/), 'success');
   });

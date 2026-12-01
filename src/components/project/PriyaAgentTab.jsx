@@ -25,6 +25,7 @@ const suggested = (name) => ({
   welcomeBack: `वापस स्वागत है! ${name || 'इस प्रोजेक्ट'} के बारे में और क्या जानना चाहेंगे?`,
   quickQuestions: ['कीमत क्या है?', 'लोकेशन कहाँ है?', 'कौन से साइज़ उपलब्ध हैं?', 'साइट विज़िट कैसे बुक करें?'],
   leadQuestions: [
+    { key: 'Interest', question: 'आप किसमें रुचि रखते हैं, फ्लैट या प्लॉट?' },
     { key: 'Budget', question: 'आपका बजट लगभग कितना है?' },
     { key: 'Requirement', question: 'आपको कितने BHK या कितना बड़ा प्लॉट चाहिए?' },
     { key: 'Timeline', question: 'आप कब तक खरीदने का सोच रहे हैं?' },
@@ -238,7 +239,8 @@ const PriyaAgentTab = ({ hitProjectId, projectName, addToast }) => {
       <div className={card}>
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">Questions Priya asks the visitor</h3>
         <p className={`${hint} mb-3`}>
-          After answering the visitor's first question, Priya asks these one by one, in this order (up to {LIMITS.leadQuestions}).
+          Priya asks the first one right after her greeting, then the rest one by one after each answer, in this order (up to {LIMITS.leadQuestions}).
+          The visitor's mic turns on by itself after each question, so they just speak their answer.
           For leads from your OneEmployee links, the answers appear on the lead (CRM › lead › Activity) under the label you give.
         </p>
         <div className="space-y-2">
