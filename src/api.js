@@ -443,4 +443,5 @@ export const getCostMonth = (month) => costingApi.get('/month', { params: month 
 export const getCostMonths = (count) => costingApi.get('/months', { params: count ? { count } : {} });
 export const getLeadCost = (leadId) => costingApi.get(`/leads/${encodeURIComponent(leadId)}`);
 export const getLeadCostEvents = (leadId, params) => costingApi.get(`/leads/${encodeURIComponent(leadId)}/events`, { params });
-export const getCostPrices = () => costingApi.get('/prices');
+export const getCostPrices = () => costingApi.get('/prices');export const getCostWallet = () => costingApi.get('/wallet');
+export const getCostWalletLedger = (params) => costingApi.get('/wallet/ledger', { params });

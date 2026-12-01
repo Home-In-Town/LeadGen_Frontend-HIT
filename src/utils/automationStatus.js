@@ -52,6 +52,8 @@ const WA_STATUS = {
   failed: { label: 'Failed', tone: 'red' },
   skipped: { label: 'Skipped', tone: 'slate' },
   stopped: { label: 'Stopped', tone: 'slate' },
+  // Waiting for an admin top-up. Retry would only pause it again, so there is none (backend retryableOf).
+  paused: { label: 'Paused: credit limit', tone: 'amber' },
 };
 
 const VOICE_STATUS = {
@@ -61,6 +63,7 @@ const VOICE_STATUS = {
   'no-answer': { label: 'No answer', tone: 'amber' },
   failed: { label: 'Call failed', tone: 'red' },
   cancelled: { label: 'Cancelled', tone: 'slate' },
+  paused: { label: 'Paused: credit limit', tone: 'amber' },
 };
 
 const humanize = (s) => {

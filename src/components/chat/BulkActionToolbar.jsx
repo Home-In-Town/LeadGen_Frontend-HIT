@@ -19,6 +19,7 @@ export default function BulkActionToolbar({
   selectedCount,
   selectedLeadIds,
   onSendTemplate,
+  disabledReason = '',
   campaignProgress,
   onDeselectAll,
 }) {
@@ -53,7 +54,9 @@ export default function BulkActionToolbar({
             <button
               type="button"
               onClick={() => onSendTemplate('')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+              disabled={!!disabledReason}
+              title={disabledReason || undefined}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
               aria-label="Send template to selected conversations"
             >
               <svg

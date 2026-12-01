@@ -1,14 +1,15 @@
-﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../api', () => ({
   getCostSummary: vi.fn(), getCostMonth: vi.fn(), getCostMonths: vi.fn(), getCostPrices: vi.fn(),
-  getLeadCost: vi.fn(), getLeadCostEvents: vi.fn(),
+  getLeadCost: vi.fn(), getLeadCostEvents: vi.fn(), getCostWallet: vi.fn(), getCostWalletLedger: vi.fn(),
 }));
 import * as api from '../api';
 import CostingPanel from '../components/costing/CostingPanel';
 import LeadCostBadge from '../components/costing/LeadCostBadge';
+import CreditsCard from '../components/costing/CreditsCard';
 
 const FORBIDDEN = /base cost|profit|margin|markup|actual cost|provider rate|\bfx\b/i;
 const ok = (data) => Promise.resolve({ data });
@@ -52,8 +53,36 @@ describe('owner bundle shows customer price only', () => {
   });
 });
 
+describe('owner wallet shows customer price only', () => {
+  // Shape of GET /api/costing/wallet and /wallet/ledger (backend services/wallet/views.js owner* functions).
+  const wallet = {
+    mode: 'on', state: 'limit_reached', balanceMicro: 0, demoLeftMicro: 0, demoCapMicro: 100000000, owesMicro: 0, spendableMicro: 0,
+    usedThisMonthMicro: 100000000, month: '2026-10', demoResetsOn: '2026-11-01',
+    services: [
+      { key: 'calls', label: 'AI calling', rateLabel: 'Rs 6.00 / minute', minutes: 10, chargedMicro: 60000000 },
+      { key: 'whatsapp', label: 'WhatsApp', chargedMicro: 8500000, templates: [{ category: 'marketing', rateLabel: 'Rs 0.85 / message', count: 10, chargedMicro: 8500000 }] },
+      { key: 'ai', label: 'AI replies', chargedMicro: 1000000 }, { key: 'other', label: 'Other', chargedMicro: 500000 },
+    ],
+  };
+  const ledger = { items: [
+    { kind: 'topup', day: '2026-10-20', ts: null, amountMicro: 500000000, direction: 'credit', label: 'Funds added by admin', customerNote: 'Thanks for the payment' },
+    { kind: 'usage', day: '2026-10-21', ts: null, amountMicro: 12000000, direction: 'debit', label: 'AI calling', customerNote: null },
+  ], nextCursor: null };
+  it('CreditsCard renders no base cost, profit, internal note or rule wording', async () => {
+    api.getCostWallet.mockImplementation(() => ok(wallet));
+    api.getCostWalletLedger.mockImplementation(() => ok(ledger));
+    const { container } = render(<CreditsCard />);
+    await screen.findByTestId('banner-limit');
+    await screen.findByText('Funds added by admin');
+    const text = container.textContent;
+    expect(text).not.toMatch(FORBIDDEN);
+    expect(text).not.toMatch(/internal|admin note|percent over|rule|uncovered|held|hold/i);
+    // Rates are the customer's own per-unit rates.
+    expect(text).toMatch(/Rs 6\.00 \/ minute/);
+  });
+});
 describe('module boundaries', () => {
-  const raw = import.meta.glob(['/src/components/costing/*.{js,jsx}', '/src/pages/ProfilePage.jsx', '/src/admin/*.{js,jsx}'], { query: '?raw', import: 'default', eager: true });
+  const raw = import.meta.glob(['/src/components/costing/*.{js,jsx}', '/src/pages/ProfilePage.jsx', '/src/hooks/*.js', '/src/utils/creditMessage.js', '/src/admin/*.{js,jsx}'], { query: '?raw', import: 'default', eager: true });
   it('owner costing code and ProfilePage never import from src/admin', () => {
     for (const [file, src] of Object.entries(raw)) {
       if (file.startsWith('/src/admin/')) continue;

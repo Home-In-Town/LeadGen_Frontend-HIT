@@ -37,12 +37,14 @@ vi.mock('../api', () => ({
   cancelLeadCall: vi.fn(),
   deleteLeadAutomation: vi.fn(),
   getLeadCallHistory: vi.fn(),
+  getCostWallet: vi.fn(),
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock('../context/NotificationContext', () => ({ useNotifications: () => h.notif }));
 
 import * as api from '../api';
 import LeadAutomationPage from './LeadAutomationPage';
+import { resetCreditGate } from '../hooks/useCreditGate';
 
 // ── fixtures ────────────────────────────────────────────────────────────────
 
@@ -106,6 +108,7 @@ async function renderLoaded(path) {
 const dayCell = (re) => screen.getByRole('button', { name: re });
 
 beforeEach(() => {
+  resetCreditGate();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   h.notif = { socket: null, addToast: vi.fn(), playChime: vi.fn() };
@@ -500,5 +503,29 @@ describe('LeadAutomationPage — user picker', () => {
     await waitFor(() =>
       expect(h.notif.addToast).toHaveBeenCalledWith('Unable to open lead automation.', 'error', 'Failed'));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/lead-automation$/);
+  });
+});
+
+describe('LeadAutomationPage — credit limit', () => {
+  it('disables Call now with the clear message when the wallet is at its limit (mode on)', async () => {
+    vi.mocked(api.getCostWallet).mockImplementation(() => ok({ mode: 'on', state: 'limit_reached' }));
+    await renderLoaded();
+    const btn = await screen.findByRole('button', { name: 'Call now' });
+    await waitFor(() => expect(btn).toBeDisabled());
+    expect(await screen.findByText('Credit limit reached, contact admin to add funds.')).toBeInTheDocument();
+    fireEvent.click(btn);
+    expect(api.callLeadNow).not.toHaveBeenCalled();
+  });
+  it('a 402 from the server is shown as the credit limit message, not lost', async () => {
+    vi.mocked(api.getCostWallet).mockImplementation(() => ok({ mode: 'on', state: 'ok' }));
+    vi.mocked(api.callLeadNow).mockImplementationOnce(() => Promise.reject({ response: { status: 402, data: { success: false, code: 'CREDIT_LIMIT', error: 'Credit limit reached, contact admin to add funds.' } } }));
+    await renderLoaded();
+    fireEvent.click(await screen.findByRole('button', { name: 'Call now' }));
+    await waitFor(() => expect(h.notif.addToast).toHaveBeenCalledWith('Credit limit reached, contact admin to add funds.', 'error', 'AI call not started'));
+  });
+  it('stays usable when the wallet cannot be read (fails open; the server still refuses)', async () => {
+    vi.mocked(api.getCostWallet).mockImplementation(() => Promise.reject(new Error('down')));
+    await renderLoaded();
+    expect(await screen.findByRole('button', { name: 'Call now' })).toBeEnabled();
   });
 });

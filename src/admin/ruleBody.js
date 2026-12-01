@@ -66,3 +66,13 @@ export function buildRuleBody(input, nowMs = Date.now()) {
 
   return Object.keys(errors).length ? { body: null, errors } : { body, errors };
 }
+// "Reset to default" for one customer and one service (decision O7): an `inherit` rule carries no rate.
+// It ends the custom price from now on; usage already recorded keeps the price it was charged at.
+export function buildResetBody({ ownerId, component, subKey = '', note }) {
+  const text = (note || '').trim();
+  const errors = {};
+  if (!ownerId) errors.ownerId = 'Pick a customer';
+  if (text.length < 3 || text.length > 500) errors.note = 'Note must be 3 to 500 characters';
+  if (Object.keys(errors).length) return { body: null, errors };
+  return { body: { scope: 'owner', ownerId, component, subKey, mode: 'inherit', note: text }, errors };
+}

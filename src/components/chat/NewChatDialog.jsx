@@ -21,6 +21,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { listWATemplates } from '../../api';
+import useCreditGate from '../../hooks/useCreditGate';
 import { API_ORIGIN } from '../../utils/env';
 import { projectTemplateLabel } from '../../utils/templateNames';
 
@@ -49,6 +50,8 @@ const NewChatDialog = ({ open, onClose, onSuccess }) => {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState(null);
     const dialogRef = useRef(null);
+    // Credit limit (mode on): a template costs money, so the button says why it is off.
+    const creditGate = useCreditGate();
 
     // Fetch templates when dialog opens
     useEffect(() => {
@@ -111,7 +114,7 @@ const NewChatDialog = ({ open, onClose, onSuccess }) => {
     const isPhoneValid = phoneNumber.replace(/\D/g, '').length >= 7;
 
     // Property 8: Submit only enabled when both phone and template are selected
-    const canSubmit = isPhoneValid && selectedTemplate && !sending;
+    const canSubmit = isPhoneValid && selectedTemplate && !sending && !creditGate.blocked;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -332,6 +335,10 @@ const NewChatDialog = ({ open, onClose, onSuccess }) => {
                                 </p>
                             )}
                         </div>
+                    )}
+
+                    {creditGate.blocked && (
+                        <p role="alert" data-testid="credit-limit-note" className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">{creditGate.message}</p>
                     )}
 
                     {/* Actions */}

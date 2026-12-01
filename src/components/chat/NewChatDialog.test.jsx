@@ -10,9 +10,12 @@ vi.mock('../../api', () => ({
   listWATemplates: vi.fn(() => Promise.resolve({
     data: { data: [{ id: 't1', name: 'welcome_offer', status: 'APPROVED', category: 'MARKETING', language: 'en' }] },
   })),
+  getCostWallet: vi.fn(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } })),
 }));
 
 import NewChatDialog from './NewChatDialog';
+import { getCostWallet } from '../../api';
+import { resetCreditGate } from '../../hooks/useCreditGate';
 
 const answer = (status, body) => vi.fn(() => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) }));
 
@@ -25,7 +28,11 @@ async function submitWith(fetchMock) {
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetCreditGate();
+  vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } }));
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('NewChatDialog — send errors', () => {
@@ -59,5 +66,23 @@ describe('NewChatDialog — send errors', () => {
     expect(await screen.findByText('❌ Error')).toBeInTheDocument();
     expect(screen.getByText('A required template value is missing.')).toBeInTheDocument();
     expect(screen.queryByText(/24-Hour Window/)).not.toBeInTheDocument();
+  });
+});
+
+describe('NewChatDialog — credit limit', () => {
+  it('disables Send Template and says why when the limit is reached (mode on)', async () => {
+    vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'on', state: 'limit_reached' } }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<NewChatDialog open onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '9000000000' } });
+    fireEvent.change(await screen.findByLabelText('Select template'), { target: { value: 'welcome_offer' } });
+    expect(await screen.findByTestId('credit-limit-note')).toHaveTextContent('Credit limit reached, contact admin to add funds.');
+    expect(screen.getByRole('button', { name: 'Send Template' })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('a 402 from the server shows the same message in the dialog', async () => {
+    await submitWith(answer(402, { success: false, code: 'CREDIT_LIMIT', error: 'Credit limit reached, contact admin to add funds.' }));
+    expect(await screen.findByText('Credit limit reached, contact admin to add funds.')).toBeInTheDocument();
   });
 });

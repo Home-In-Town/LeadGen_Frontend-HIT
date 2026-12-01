@@ -4,11 +4,11 @@ import { useAdminAuth } from './adminAuthCore';
 import PinBanner from './PinBanner';
 
 const NAV = [
-  { to: '/admin', label: 'Dashboard', end: true },
+  { to: '/admin', label: 'Customers', end: true },
   { to: '/admin/pricing', label: 'Pricing' },
-  { to: '/admin/owners', label: 'Owners' },
+  { to: '/admin/dashboard', label: 'Dashboard' },
   { to: '/admin/entries', label: 'Entries' },
-  { to: '/admin/change-pin', label: 'Change PIN' },
+  { to: '/admin/settings', label: 'Settings' },
 ];
 
 // Plain header and content. Deliberately not DashboardLayout: no owner sidebar, chat or notifications.

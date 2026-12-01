@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
@@ -7,6 +7,8 @@ vi.mock('./adminApi', () => ({
   getPricing: vi.fn(), saveRule: vi.fn(), getOwnerOverrides: vi.fn(), searchOwners: vi.fn(),
   getDashboard: vi.fn(), listEntries: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   setUnauthorizedHandler: vi.fn(),
+  getWalletCustomers: vi.fn(), getBillingSummary: vi.fn(), getWalletCustomer: vi.fn(), getWalletLedger: vi.fn(),
+  postFunds: vi.fn(), recheckWallet: vi.fn(), getBillingConfig: vi.fn(), patchBillingConfig: vi.fn(), getBillingPreflight: vi.fn(), resumeBilling: vi.fn(),
 }));
 vi.mock('../api', () => ({ default: {}, getCostSummary: vi.fn(), getCostMonth: vi.fn(), getCostMonths: vi.fn(), getCostPrices: vi.fn(), getLeadCost: vi.fn(), getLeadCostEvents: vi.fn() }));
 
@@ -35,6 +37,10 @@ beforeEach(() => {
   admin.getDashboard.mockImplementation(() => ok(dash));
   admin.getPricing.mockImplementation(() => ok({ components: [], history: [] }));
   admin.listEntries.mockImplementation(() => ok({ entries: [] }));
+  admin.getWalletCustomers.mockImplementation(() => ok({ customers: [], total: 0, page: 1, limit: 25, month: '2026-10' }));
+  admin.getBillingSummary.mockImplementation(() => ok({ month: '2026-10', mode: 'warn', blocked: 0, low: 0, owedMicro: 0, fundsHeldMicro: 0, chargedThisMonthMicro: 0, profitThisMonthMicro: 0 }));
+  admin.getBillingConfig.mockImplementation(() => ok({ mode: 'warn', demoMicro: 100000000, overdraftCapMicro: 50000000, voiceHoldMinutes: 5, voiceMaxDurationConfirmed: false, propagationSeconds: 15 }));
+  admin.getBillingPreflight.mockImplementation(() => ok({ canEnableOn: false, telephonyUnpriced: true, wouldBlockCount: 0, checks: [] }));
 });
 
 describe('AdminApp', () => {
@@ -44,12 +50,12 @@ describe('AdminApp', () => {
     expect(screen.queryByText('OWNER LOGIN')).toBeNull();
   });
 
-  it('login lands on the dashboard with its own layout (no owner sidebar)', async () => {
+  it('login lands on the Customers list with its own layout (no owner sidebar)', async () => {
     renderAt('/admin/login');
     fireEvent.change(await screen.findByLabelText('Phone'), { target: { value: randomPhone() } });
     fireEvent.change(screen.getByLabelText('PIN'), { target: { value: randomPin() } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Customers' })).toBeTruthy();
     expect(screen.getByText('OneEmployee Admin')).toBeTruthy();
     expect(document.querySelector('meta[name="robots"][content="noindex"]')).toBeTruthy();
   });
@@ -78,7 +84,8 @@ describe('AdminApp', () => {
     expect(await screen.findByText(/still using the initial PIN/)).toBeTruthy();
     session.mustChangePin = false;
     admin.adminChangePin.mockResolvedValue({ data: { ok: true } });
-    fireEvent.click(screen.getAllByText('Change PIN')[0]);
+    fireEvent.click(await screen.findByText('Settings'));
+    fireEvent.click(await screen.findByText('Change PIN'));
     const cur = randomPin();
     fireEvent.change(await screen.findByLabelText('Current PIN'), { target: { value: cur } });
     fireEvent.change(screen.getByLabelText('New PIN'), { target: { value: '381946' } });
@@ -94,10 +101,17 @@ describe('AdminApp', () => {
     expect(await screen.findByText('Admin sign in')).toBeTruthy();
   });
 
+  it('the old Owners route redirects to Customers and the Dashboard keeps its own route', async () => {
+    session.authed = true;
+    renderAt('/admin/owners');
+    expect(await screen.findByRole('heading', { name: 'Customers' })).toBeTruthy();
+    fireEvent.click(screen.getByText('Dashboard'));
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+  });
   it('never calls the owner api module', async () => {
     session.authed = true;
     renderAt('/admin');
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Customers' });
     const called = Object.values(ownerApi).filter((f) => typeof f === 'function' && f.mock && f.mock.calls.length);
     expect(called.length).toBe(0);
   });

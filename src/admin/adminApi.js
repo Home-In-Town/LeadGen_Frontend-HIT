@@ -40,3 +40,14 @@ export const getDashboard = (params) => client.get('/dashboard', { params });
 export const listEntries = (params) => client.get('/entries', { params });
 export const createEntry = (body) => client.post('/entries', body);
 export const reverseEntry = (id, note) => client.post(`/entries/${encodeURIComponent(id)}/reverse`, { note });
+// ---- Wallet, funds and billing (backend routes/adminWalletRoutes.js) ----
+export const getWalletCustomers = (params) => client.get('/wallet/customers', { params });
+export const getWalletCustomer = (ownerId) => client.get(`/wallet/customers/${encodeURIComponent(ownerId)}`);
+export const getWalletLedger = (ownerId, params) => client.get(`/wallet/customers/${encodeURIComponent(ownerId)}/ledger`, { params });
+export const postFunds = (ownerId, body) => client.post(`/wallet/customers/${encodeURIComponent(ownerId)}/funds`, body);
+export const recheckWallet = (ownerId) => client.post(`/wallet/customers/${encodeURIComponent(ownerId)}/recheck`, {});
+export const getBillingConfig = () => client.get('/billing/config');
+export const patchBillingConfig = (body) => client.patch('/billing/config', body);
+export const getBillingPreflight = () => client.get('/billing/preflight');
+export const getBillingSummary = () => client.get('/billing/summary');
+export const resumeBilling = () => client.post('/billing/resume', {});

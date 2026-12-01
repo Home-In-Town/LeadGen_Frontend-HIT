@@ -9,7 +9,9 @@ const POLL_MS = 30000;
 
 // Cost pill next to the lead name. It must never break the lead page: while loading, on any error
 // (including 404 for a lead with no ledger) or without a leadId it renders nothing.
-export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
+// paused is true when the lead's call or WhatsApp is waiting on the credit limit (status paused): it gets its own chip,
+// separate from the amount, and the amount keeps working.
+export default function LeadCostBadge({ leadId, refreshKey = 0, paused = false }) {
   const [cost, setCost] = useState(null);
   const [open, setOpen] = useState(false);
   const [events, setEvents] = useState(null); // null = not requested
@@ -66,7 +68,11 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
     }
   };
 
-  if (!leadId || !cost) return null;
+  const pausedChip = paused ? (
+    <span data-testid="lead-paused-chip" title="Waiting for funds. It continues after an admin adds funds." className="ml-2 px-2 py-0.5 text-[10px] font-bold rounded border border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300">Paused: credit limit</span>
+  ) : null;
+  if (!leadId) return null;
+  if (!cost) return pausedChip;
 
   const comps = cost.byComponent || [];
   const voice = cost.voice || { byVoice: [], calls: 0, minutes: 0 };
@@ -75,6 +81,7 @@ export default function LeadCostBadge({ leadId, refreshKey = 0 }) {
 
   return (
     <div className="relative inline-block" ref={wrapRef}>
+      {pausedChip}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

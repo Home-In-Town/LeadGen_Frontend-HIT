@@ -190,7 +190,7 @@ function Totals({ summary }) {
   return (
     <div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className={subCard}><p className="text-[10px] uppercase tracking-wider text-slate-400">Credits used</p><p className="text-xl font-black text-slate-900 dark:text-white" data-testid="total-inr">{formatInr(t)}</p></div>
+        <div className={subCard}><p className="text-[10px] uppercase tracking-wider text-slate-400">Charges</p><p className="text-xl font-black text-slate-900 dark:text-white" data-testid="total-inr">{formatInr(t)}</p></div>
         {['metered', 'estimated', 'allocated'].map((b) => (
           <div key={b} className={subCard}>
             <p className="text-[10px] uppercase tracking-wider"><BasisTag basis={b} /></p>

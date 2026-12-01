@@ -13,6 +13,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { FEATURES } from '../config/phase';
+import useCreditGate from '../hooks/useCreditGate';
+import { creditMessage } from '../utils/creditMessage';
 import {
     uploadCampaign as apiUpload,
     listCampaigns as apiListCampaigns,
@@ -41,7 +43,7 @@ function pct(completed, total) {
     return Math.round((completed / total) * 100);
 }
 
-function StatusBadge({ status }) {
+function StatusBadge({ status, pauseReason }) {
     const map = {
         active:    'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
         completed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
@@ -50,7 +52,7 @@ function StatusBadge({ status }) {
     };
     return (
         <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${map[status] || map.active}`}>
-            {status}
+            {status === 'paused' && pauseReason === 'CREDIT_LIMIT' ? 'Paused: credit limit' : status}
         </span>
     );
 }
@@ -71,6 +73,8 @@ function ProgressBar({ value, color = 'bg-emerald-500' }) {
 function UploadPanel({ onSuccess }) {
     const { user } = useAuth();
     const hitLinked = FEATURES.projects && (user?.hitLinked || false);
+    // Credit limit (mode on): starting a campaign sends paid calls and messages, so the button says why it is off.
+    const creditGate = useCreditGate();
     const [file, setFile]               = useState(null);
     const [dragging, setDragging]       = useState(false);
     const [loading, setLoading]         = useState(false);
@@ -209,7 +213,8 @@ function UploadPanel({ onSuccess }) {
             if (res.data?.campaignId && onSuccess) onSuccess(res.data);
         } catch (err) {
             const status = err.response?.status;
-            if (status === 413) setError('File too large. Maximum size is 20 MB.');
+            if (creditMessage(err)) setError(creditMessage(err));
+            else if (status === 413) setError('File too large. Maximum size is 20 MB.');
             else if (status === 400) setError(err.response?.data?.error || 'Invalid file or parse error.');
             else setError(err.response?.data?.error || 'Upload failed. Please try again.');
         } finally {
@@ -355,7 +360,8 @@ function UploadPanel({ onSuccess }) {
 
             <button
                 onClick={handleSubmit}
-                disabled={!file || loading}
+                disabled={!file || loading || creditGate.blocked}
+                title={creditGate.blocked ? creditGate.message : undefined}
                 className="mt-4 w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl px-4 py-3 transition-colors"
             >
                 {loading
@@ -363,6 +369,10 @@ function UploadPanel({ onSuccess }) {
                     : <><span className="material-symbols-outlined text-base">rocket_launch</span> Start Campaign</>
                 }
             </button>
+
+            {creditGate.blocked && (
+                <p role="alert" data-testid="campaign-credit-limit" className="mt-2 text-sm font-semibold text-red-700 dark:text-red-400">{creditGate.message}</p>
+            )}
 
             {/* Success result */}
             {result && (
@@ -439,7 +449,7 @@ function CampaignCard({ campaign, onSelect, isSelected }) {
                     <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{campaign.name || 'Untitled Campaign'}</p>
                     <p className="text-xs text-slate-500 mt-0.5">{formatNumber(campaign.totalLeads)} leads · {new Date(campaign.createdAt).toLocaleDateString('en-IN')}</p>
                 </div>
-                <StatusBadge status={campaign.status} />
+                <StatusBadge status={campaign.status} pauseReason={campaign.pauseReason} />
             </div>
 
             <div className="space-y-2">
@@ -554,7 +564,7 @@ function CampaignDetail({ campaign, onClose, onRetry, onStatusChange }) {
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/70 dark:border-white/10">
                 <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">{c.name || 'Campaign Detail'}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">{formatNumber(c.totalLeads)} leads · <StatusBadge status={c.status} /></p>
+                    <p className="text-xs text-slate-500 mt-0.5">{formatNumber(c.totalLeads)} leads · <StatusBadge status={c.status} pauseReason={c.pauseReason} /></p>
                 </div>
                 <div className="flex items-center gap-1.5">
                     {/* Pause / Resume */}

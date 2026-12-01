@@ -27,6 +27,7 @@ import { API_ORIGIN } from '../utils/env';
 
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
+import useCreditGate from '../hooks/useCreditGate';
 import { ConversationSidebar, MessagePanel, ContactInfoPanel, BulkActionToolbar, TemplatePicker, NewChatDialog } from '../components/chat';
 
 // ---------------------------------------------------------------------------
@@ -92,6 +93,15 @@ export default function ChatDashboard() {
     const [activeWANumber, setActiveWANumber] = useState(undefined);
     const [campaignProgress, setCampaignProgress] = useState(null);
     const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+    // Credit limit (mode on): templates cost money, so say why they are off instead of letting the send fail.
+    const creditGate = useCreditGate();
+    const openTemplatePicker = useCallback(() => {
+        if (creditGate.blocked) {
+            if (typeof addToast === 'function') addToast(creditGate.message, 'error', 'Credit limit reached');
+            return;
+        }
+        setShowTemplatePicker(true);
+    }, [creditGate.blocked, creditGate.message, addToast]);
     const [showNewChatDialog, setShowNewChatDialog] = useState(false);
 
     // -----------------------------------------------------------------------
@@ -657,6 +667,11 @@ export default function ChatDashboard() {
                 body: JSON.stringify({ leadIds: Array.from(selectedLeadIds), templateName }),
             });
             const data = await res.json();
+            if (!res.ok) {
+                // Was silent: a refused bulk send (for example the credit limit) looked like nothing happened.
+                if (typeof addToast === 'function') addToast(data.error || 'Could not start the bulk send.', 'error', 'Bulk send not started');
+                return;
+            }
             if (data.campaignId) {
                 // Campaign started — progress will come via Socket.IO
                 setCampaignProgress({ campaignId: data.campaignId, total: selectedLeadIds.size, queued: selectedLeadIds.size, completed: 0, failed: 0 });
@@ -665,9 +680,9 @@ export default function ChatDashboard() {
             setBulkMode(false);
             setSelectedLeadIds(new Set());
         } catch {
-            // Bulk send failed — silent fail
+            if (typeof addToast === 'function') addToast('Could not reach the server. Check your connection and try again.', 'error', 'Bulk send not started');
         }
-    }, [selectedLeadIds]);
+    }, [selectedLeadIds, addToast]);
 
     // -----------------------------------------------------------------------
     // Derived state
@@ -688,6 +703,11 @@ export default function ChatDashboard() {
     // -----------------------------------------------------------------------
     return (
         <div className="flex flex-col h-[calc(100vh-100px)] sm:h-[calc(100vh-120px)] overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] shadow-sm">
+            {creditGate.blocked && (
+                <div role="alert" data-testid="credit-limit-banner" className="px-4 py-2 bg-red-50 border-b border-red-200 text-sm font-semibold text-red-800">
+                    {creditGate.message} Templates and new conversations are paused.
+                </div>
+            )}
             {/* Integration health banners */}
             {integrationHealth === 'degraded' && (
                 <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-sm text-amber-800">
@@ -790,7 +810,7 @@ export default function ChatDashboard() {
                             messages={messages}
                             typingActive={isTypingActive}
                             onSendMessage={handleSendMessage}
-                            onSendTemplate={() => setShowTemplatePicker(true)}
+                            onSendTemplate={openTemplatePicker}
                             onSendMedia={handleSendMedia}
                             onLoadOlderMessages={handleLoadOlderMessages}
                             hasOlderMessages={msgHasMore}
@@ -822,7 +842,8 @@ export default function ChatDashboard() {
                 <BulkActionToolbar
                     selectedCount={selectedLeadIds.size}
                     selectedLeadIds={selectedLeadIds}
-                    onSendTemplate={() => setShowTemplatePicker(true)}
+                    onSendTemplate={openTemplatePicker}
+                    disabledReason={creditGate.blocked ? creditGate.message : ''}
                     campaignProgress={campaignProgress}
                     onDeselectAll={() => setSelectedLeadIds(new Set())}
                 />
