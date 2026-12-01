@@ -1,5 +1,5 @@
-﻿import { describe, it, expect } from 'vitest';
-import { buildRuleBody, localIstToIso, minLocalIst } from './ruleBody';
+import { describe, it, expect } from 'vitest';
+import { buildResetBody, buildRuleBody, localIstToIso, minLocalIst } from './ruleBody';
 
 const base = { scope: 'global', component: 'tts', subKey: '', mode: 'percent', value: '25', when: 'now', note: 'a note' };
 
@@ -34,5 +34,19 @@ describe('buildRuleBody', () => {
   it('helpers', () => {
     expect(localIstToIso('bad')).toBeNull();
     expect(minLocalIst(Date.parse('2026-10-30T10:00:10Z'))).toBe('2026-10-30T15:31');
+  });
+});
+
+describe('buildResetBody (reset a customer to the default rate)', () => {
+  it('posts an inherit rule with no rate', () => {
+    const { body, errors } = buildResetBody({ ownerId: 'o1', component: 'whatsapp', subKey: 'marketing', note: 'Reset to default rate' });
+    expect(errors).toEqual({});
+    expect(body).toEqual({ scope: 'owner', ownerId: 'o1', component: 'whatsapp', subKey: 'marketing', mode: 'inherit', note: 'Reset to default rate' });
+  });
+  it('needs a customer and a note', () => {
+    const r = buildResetBody({ component: 'tts', note: 'x' });
+    expect(r.body).toBeNull();
+    expect(r.errors.ownerId).toBeTruthy();
+    expect(r.errors.note).toBeTruthy();
   });
 });

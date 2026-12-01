@@ -13,6 +13,8 @@ vi.mock('../api', () => ({
   getCostMonth: vi.fn(() => Promise.reject(new Error('costing down'))),
   getCostMonths: vi.fn(() => Promise.reject(new Error('costing down'))),
   getCostPrices: vi.fn(),
+  getCostWallet: vi.fn(() => Promise.reject(new Error('wallet down'))),
+  getCostWalletLedger: vi.fn(),
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', role: 'owner' }, checkAuth: vi.fn() }) }));
 vi.mock('../context/NotificationContext', () => ({ useNotifications: () => ({ addToast: vi.fn() }) }));

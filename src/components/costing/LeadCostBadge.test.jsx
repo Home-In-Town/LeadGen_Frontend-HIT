@@ -87,3 +87,20 @@ describe('LeadCostBadge', () => {
     expect(getLeadCostEvents).toHaveBeenCalledWith('L1', { limit: 10 });
   });
 });
+
+describe('LeadCostBadge — paused for the credit limit', () => {
+  it('shows a Paused: credit limit chip next to the amount, which keeps working', async () => {
+    getLeadCost.mockResolvedValue({ data: leadCost });
+    render(<LeadCostBadge leadId="L1" paused />);
+    expect((await screen.findByTestId('lead-cost-pill')).textContent).toMatch(/12\.50/);
+    expect(screen.getByTestId('lead-paused-chip').textContent).toBe('Paused: credit limit');
+  });
+  it('shows the chip even before any cost exists, and no chip when not paused', async () => {
+    getLeadCost.mockRejectedValue(new Error('404'));
+    const { container, rerender } = render(<LeadCostBadge leadId="L1" paused />);
+    await waitFor(() => expect(getLeadCost).toHaveBeenCalled());
+    expect(screen.getByTestId('lead-paused-chip')).toBeTruthy();
+    rerender(<LeadCostBadge leadId="L1" />);
+    expect(container.textContent).toBe('');
+  });
+});

@@ -112,3 +112,6 @@ export function providerLabel(provider) {
   if (p === 'google') return 'Google';
   return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
+
+// Wallet amounts arrive as integer micro-INR; show them like every other rupee figure on the owner screens.
+export const microToInr = (m) => Math.round(num(m) / 10000) / 100;

@@ -276,7 +276,7 @@ const LeadGenerationPage = () => {
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-black text-slate-900 dark:text-white">{name}</h1>
               <span className={`px-2 py-0.5 text-[10px] font-bold rounded border ${statusColor}`}>{status}</span>
-              <LeadCostBadge leadId={id} refreshKey={costRefreshKey} />
+              <LeadCostBadge leadId={id} refreshKey={costRefreshKey} paused={leadData?.voiceCallData?.status === 'paused' || leadData?.whatsappData?.status === 'paused'} />
             </div>
             <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
               <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[14px]">call</span>{leadData.phone_number}</span>

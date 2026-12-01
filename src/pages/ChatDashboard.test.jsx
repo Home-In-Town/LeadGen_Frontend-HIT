@@ -20,6 +20,7 @@ vi.mock('../api', () => ({
   sendChatTemplate: vi.fn(),
   markChatAsRead: vi.fn(() => Promise.resolve({})),
   listWAPhoneNumbers: vi.fn(() => Promise.resolve({ data: { data: [] } })),
+  getCostWallet: vi.fn(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } })),
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock('../context/NotificationContext', () => ({ useNotifications: () => h.notif }));
@@ -51,7 +52,8 @@ vi.mock('../components/chat', () => ({
   ) : null),
 }));
 
-import { sendChatTemplate } from '../api';
+import { sendChatTemplate, getCostWallet } from '../api';
+import { resetCreditGate } from '../hooks/useCreditGate';
 import ChatDashboard from './ChatDashboard';
 
 const renderChat = () => render(
@@ -71,6 +73,8 @@ async function sendTemplate() {
 const bubbles = () => within(screen.getByRole('list', { name: 'messages' })).queryAllByRole('listitem');
 
 beforeEach(() => {
+  resetCreditGate();
+  vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } }));
   h.notif = { socket: null, addToast: vi.fn() };
 });
 
@@ -123,5 +127,32 @@ describe('ChatDashboard — template send errors', () => {
     expect(bubbles()).toHaveLength(1);
     expect(h.notif.addToast).toHaveBeenCalledWith(
       'WhatsApp has not confirmed yet. Check in a minute before sending again.', 'info', 'Sending…');
+  });
+});
+
+describe('ChatDashboard — credit limit', () => {
+  it('shows a banner and refuses to open the template picker, with the reason', async () => {
+    vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'on', state: 'limit_reached' } }));
+    renderChat();
+    expect((await screen.findByTestId('credit-limit-banner')).textContent).toMatch(/Credit limit reached, contact admin to add funds\./);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send template' }));
+    expect(h.notif.addToast).toHaveBeenCalledWith('Credit limit reached, contact admin to add funds.', 'error', 'Credit limit reached');
+    expect(screen.queryByRole('dialog', { name: 'Templates' })).not.toBeInTheDocument();
+    expect(sendChatTemplate).not.toHaveBeenCalled();
+  });
+  it('a 402 from the server keeps the bubble failed and toasts the credit message', async () => {
+    vi.mocked(sendChatTemplate).mockRejectedValue({
+      response: { status: 402, data: { success: false, code: 'CREDIT_LIMIT', error: 'Credit limit reached, contact admin to add funds.' } },
+    });
+    await sendTemplate();
+    await waitFor(() => expect(h.notif.addToast).toHaveBeenCalledWith('Credit limit reached, contact admin to add funds.', 'error', 'Template not sent'));
+    expect(bubbles()[0]).toHaveAttribute('data-status', 'failed');
+    expect(bubbles()[0]).toHaveTextContent('Credit limit reached, contact admin to add funds.');
+  });
+  it('no banner and the picker opens when the wallet is fine', async () => {
+    renderChat();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send template' }));
+    expect(screen.getByRole('dialog', { name: 'Templates' })).toBeInTheDocument();
+    expect(screen.queryByTestId('credit-limit-banner')).toBeNull();
   });
 });

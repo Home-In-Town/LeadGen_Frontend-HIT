@@ -9,6 +9,7 @@ import {
 } from '../api';
 import { FEATURES } from '../config/phase';
 import CostingPanel from '../components/costing/CostingPanel';
+import CreditsCard from '../components/costing/CreditsCard';
 
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm';
 const inputClass = 'w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all';
@@ -364,6 +365,7 @@ const ProfilePage = () => {
       )}
 
       {/* Costing / Usage: last card, below HomeInTown, per the 'bottom panel' request */}
+      <CreditsCard />
       <CostingPanel />
       {/* Account Info */}
       <div className="text-center pb-4">
