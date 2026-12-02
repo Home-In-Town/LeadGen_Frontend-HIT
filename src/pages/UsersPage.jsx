@@ -16,7 +16,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { getFBCampaigns, listProjects, uploadCampaign } from '../api';
+import { getFBCampaigns, listProjects } from '../api';
+import { buildAutomationToast } from '../utils/automationToast';
 import { useNotifications } from '../context/NotificationContext';
 import { BRAND_COLOR } from '../config/phase';
 
@@ -231,32 +232,28 @@ const UsersPage = () => {
       let successCount = 0;
       let failCount = 0;
       let processed = 0;
+      const allResults = [];
 
       for (let i = 0; i < userIds.length; i += CONCURRENCY) {
         const batch = userIds.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
           batch.map(id => api.createLeadFromUser(id, creatorData))
         );
+        allResults.push(...results);
         results.forEach(r => r.status === 'fulfilled' ? successCount++ : failCount++);
         processed += batch.length;
         setProcessingMessage(`Creating leads ${processed}/${userIds.length}...`);
       }
 
       if (bulkMode === 'automate' && successCount > 0) {
-        setProcessingMessage('Starting automation...');
-        try {
-          const selectedUserData = users.filter(u => selectedUsers.has(u.id));
-          const csvLines = ['first_name,last_name,phone_number'];
-          selectedUserData.forEach(u => csvLines.push(`${u.first_name || ''},${u.last_name || ''},${u.phone_number || ''}`));
-          const blob = new Blob([csvLines.join('\n')], { type: 'text/csv' });
-          const csvFile = new File([blob], `auto_${Date.now()}.csv`, { type: 'text/csv' });
-          await uploadCampaign(csvFile, `Auto - ${campaignName || 'Default'}`, campaignId || null);
-          addToast(`Automation started! ${successCount} leads will receive calls shortly.`, 'success');
-        } catch {
-          addToast(`Leads created (${successCount}) but automation failed.`, 'warning');
-        }
+        // Was: a second POST /campaigns/upload here. createLeadFromUser already starts the
+        // call, first template and ladder, and the upload always failed (HIT project id sent
+        // as a Facebook campaign id), so the toast said "automation failed" for leads whose
+        // automation had started. The skip reason now comes from the create response.
+        const t = buildAutomationToast(allResults);
+        addToast(t.message, t.type);
       } else {
-        addToast(`${successCount} leads created${failCount > 0 ? ` · ${failCount} failed` : ''}`, successCount > 0 ? 'success' : 'error');
+        addToast(`${successCount} leads created${failCount > 0 ? ` - ${failCount} failed` : ''}`, successCount > 0 ? 'success' : 'error');
       }
       setSelectedUsers(new Set());
     } catch {
