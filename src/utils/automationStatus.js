@@ -6,11 +6,12 @@
  * Input rows come from GET /api/lead-automation/lead/:leadId/overview:
  *   LeadAutomation row + { displayStatus, reason, retryable, hasCallResult }
  *   WhatsApp displayStatus: scheduled | retrying | sending | sent | delivered |
- *                           read | not_delivered | failed | skipped | stopped
+ *                           read | not_delivered | failed | skipped | stopped | meta_limited
  *   Voice (channel 'voice') displayStatus: scheduled | dialing | completed |
  *                           no-answer | failed | cancelled
  */
 import { KIND_LABEL, describeTemplate } from './templateNames';
+import { metaLimitText } from './waDelivery';
 
 // Same attempt cap as the backend (services/automationOutcome MAX_ATTEMPTS).
 export const MAX_SEND_ATTEMPTS = 5;
@@ -44,6 +45,8 @@ export const TONE_CLASSES = {
 const WA_STATUS = {
   scheduled: { label: 'Scheduled', tone: 'blue' },
   retrying: { label: 'Retrying', tone: 'amber' },
+  // Meta's per-user marketing cap (131049): not a failure, the backend tries again by itself (row.scheduledAt).
+  meta_limited: { label: 'Meta limit: retry later', tone: 'amber' },
   sending: { label: 'Sending', tone: 'blue' },
   sent: { label: 'Sent', tone: 'green' },
   delivered: { label: 'Delivered', tone: 'green' },
@@ -134,7 +137,7 @@ export function describeAutomation(row, kindLabelFn = defaultKindLabel, projectN
     title: templateTitle(r, labelFn, projectName),
     statusLabel,
     tone: s.tone,
-    reason,
+    reason: status === 'meta_limited' ? metaLimitText(r.scheduledAt) : reason,
     canRetry: !!r.retryable,
     canCancelCall: false,
     canDelete: r.status === 'pending',

@@ -11,7 +11,7 @@
  * Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
  */
 
-import { useState, useEffect, useRef, useCallback, memo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import {
@@ -24,6 +24,7 @@ import {
 } from '../api';
 import leadsApi from '../api';
 import { API_ORIGIN } from '../utils/env';
+import { computeServiceWindow, metaLimitText, isMetaLimitCode } from '../utils/waDelivery';
 
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
@@ -112,25 +113,16 @@ export default function ChatDashboard() {
     // -----------------------------------------------------------------------
     // Helper: Calculate if 24-hour window is open
     // -----------------------------------------------------------------------
-    const isWindowOpen = useCallback(() => {
-        if (!messages.length) return true; // No messages yet, assume open
-        
-        // Find last message from lead (customer)
-        const lastLeadMessage = messages
-            .slice()
-            .reverse()
-            .find(m => m.sender === 'lead');
-        
-        if (!lastLeadMessage) return true; // No customer message yet, assume open
-        
-        const lastMessageTime = new Date(lastLeadMessage.createdAt);
-        const now = new Date();
-        const hoursSince = (now - lastMessageTime) / (1000 * 60 * 60);
-        
-        return hoursSince < 24;
-    }, [messages]);
-
-    const windowOpen = isWindowOpen();
+    // The server's view of the window (GET messages -> window) plus the newest inbound message in the list.
+    // A lead who never wrote has a CLOSED window (only a template can open it); this used to read as "open", so
+    // the composer offered free text that WhatsApp refused (131047). See utils/waDelivery.computeServiceWindow.
+    const [serverWindow, setServerWindow] = useState(null);
+    const [marketingLimitedUntil, setMarketingLimitedUntil] = useState(null);
+    const serviceWindow = useMemo(
+        () => computeServiceWindow({ serverWindow, messages }),
+        [serverWindow, messages]
+    );
+    const windowOpen = serviceWindow.open;
     const [activeLead, setActiveLead] = useState(null);
 
     // Refs for timers and reconnection logic
@@ -286,6 +278,8 @@ export default function ChatDashboard() {
                     setMessages((prev) => [...items, ...prev]);
                 } else {
                     setMessages(items);
+                    setServerWindow(data?.window || null);
+                    setMarketingLimitedUntil(data?.marketing?.limitedUntil || null);
                 }
                 setMsgCursor(nextCursor);
                 setMsgHasMore(hasMore);
@@ -418,6 +412,16 @@ export default function ChatDashboard() {
                     ? 'Failed to send template'
                     : 'Could not reach the server. Check your connection and try again.');
                 const errorCode = data.errorCode;
+                // Meta's per-user marketing cap (131049): say so, and when the next attempt is possible. The server
+                // sends nextAllowedAt; nothing is blocked on our side, a manual send always goes to Meta.
+                if (data.metaLimited || isMetaLimitCode(errorCode)) {
+                    const text = metaLimitText(data.nextAllowedAt || marketingLimitedUntil);
+                    setMessages((prev) => prev.map((m) => (
+                        m._id === tempId ? { ...m, deliveryStatus: 'failed', deliveryError: text, deliveryErrorCode: String(errorCode || 131049) } : m
+                    )));
+                    if (typeof addToast === 'function') addToast(`${text} (code ${errorCode || 131049})`, 'error', 'Template not sent');
+                    return;
+                }
                 setMessages((prev) => prev.map((m) => (
                     m._id === tempId ? { ...m, deliveryStatus: 'failed', deliveryError: error } : m
                 )));
@@ -426,7 +430,7 @@ export default function ChatDashboard() {
                 }
             }
         },
-        [activeLeadId, fetchConversations, addToast]
+        [activeLeadId, fetchConversations, addToast, marketingLimitedUntil]
     );
 
     // -----------------------------------------------------------------------
@@ -816,6 +820,8 @@ export default function ChatDashboard() {
                             hasOlderMessages={msgHasMore}
                             loadingOlder={msgLoading}
                             windowOpen={windowOpen}
+                            windowClosesAt={serviceWindow.closesAt}
+                            marketingLimitedUntil={marketingLimitedUntil}
                         />
                     </>
                 ) : (
