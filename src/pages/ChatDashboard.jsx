@@ -11,7 +11,7 @@
  * Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
  */
 
-import { useState, useEffect, useRef, useCallback, memo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import {
@@ -24,9 +24,11 @@ import {
 } from '../api';
 import leadsApi from '../api';
 import { API_ORIGIN } from '../utils/env';
+import { computeServiceWindow, metaLimitText, isMetaLimitCode } from '../utils/waDelivery';
 
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
+import useCreditGate from '../hooks/useCreditGate';
 import { ConversationSidebar, MessagePanel, ContactInfoPanel, BulkActionToolbar, TemplatePicker, NewChatDialog } from '../components/chat';
 
 // ---------------------------------------------------------------------------
@@ -92,6 +94,15 @@ export default function ChatDashboard() {
     const [activeWANumber, setActiveWANumber] = useState(undefined);
     const [campaignProgress, setCampaignProgress] = useState(null);
     const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+    // Credit limit (mode on): templates cost money, so say why they are off instead of letting the send fail.
+    const creditGate = useCreditGate();
+    const openTemplatePicker = useCallback(() => {
+        if (creditGate.blocked) {
+            if (typeof addToast === 'function') addToast(creditGate.message, 'error', 'Credit limit reached');
+            return;
+        }
+        setShowTemplatePicker(true);
+    }, [creditGate.blocked, creditGate.message, addToast]);
     const [showNewChatDialog, setShowNewChatDialog] = useState(false);
 
     // -----------------------------------------------------------------------
@@ -102,25 +113,16 @@ export default function ChatDashboard() {
     // -----------------------------------------------------------------------
     // Helper: Calculate if 24-hour window is open
     // -----------------------------------------------------------------------
-    const isWindowOpen = useCallback(() => {
-        if (!messages.length) return true; // No messages yet, assume open
-        
-        // Find last message from lead (customer)
-        const lastLeadMessage = messages
-            .slice()
-            .reverse()
-            .find(m => m.sender === 'lead');
-        
-        if (!lastLeadMessage) return true; // No customer message yet, assume open
-        
-        const lastMessageTime = new Date(lastLeadMessage.createdAt);
-        const now = new Date();
-        const hoursSince = (now - lastMessageTime) / (1000 * 60 * 60);
-        
-        return hoursSince < 24;
-    }, [messages]);
-
-    const windowOpen = isWindowOpen();
+    // The server's view of the window (GET messages -> window) plus the newest inbound message in the list.
+    // A lead who never wrote has a CLOSED window (only a template can open it); this used to read as "open", so
+    // the composer offered free text that WhatsApp refused (131047). See utils/waDelivery.computeServiceWindow.
+    const [serverWindow, setServerWindow] = useState(null);
+    const [marketingLimitedUntil, setMarketingLimitedUntil] = useState(null);
+    const serviceWindow = useMemo(
+        () => computeServiceWindow({ serverWindow, messages }),
+        [serverWindow, messages]
+    );
+    const windowOpen = serviceWindow.open;
     const [activeLead, setActiveLead] = useState(null);
 
     // Refs for timers and reconnection logic
@@ -276,6 +278,8 @@ export default function ChatDashboard() {
                     setMessages((prev) => [...items, ...prev]);
                 } else {
                     setMessages(items);
+                    setServerWindow(data?.window || null);
+                    setMarketingLimitedUntil(data?.marketing?.limitedUntil || null);
                 }
                 setMsgCursor(nextCursor);
                 setMsgHasMore(hasMore);
@@ -408,6 +412,16 @@ export default function ChatDashboard() {
                     ? 'Failed to send template'
                     : 'Could not reach the server. Check your connection and try again.');
                 const errorCode = data.errorCode;
+                // Meta's per-user marketing cap (131049): say so, and when the next attempt is possible. The server
+                // sends nextAllowedAt; nothing is blocked on our side, a manual send always goes to Meta.
+                if (data.metaLimited || isMetaLimitCode(errorCode)) {
+                    const text = metaLimitText(data.nextAllowedAt || marketingLimitedUntil);
+                    setMessages((prev) => prev.map((m) => (
+                        m._id === tempId ? { ...m, deliveryStatus: 'failed', deliveryError: text, deliveryErrorCode: String(errorCode || 131049) } : m
+                    )));
+                    if (typeof addToast === 'function') addToast(`${text} (code ${errorCode || 131049})`, 'error', 'Template not sent');
+                    return;
+                }
                 setMessages((prev) => prev.map((m) => (
                     m._id === tempId ? { ...m, deliveryStatus: 'failed', deliveryError: error } : m
                 )));
@@ -416,7 +430,7 @@ export default function ChatDashboard() {
                 }
             }
         },
-        [activeLeadId, fetchConversations, addToast]
+        [activeLeadId, fetchConversations, addToast, marketingLimitedUntil]
     );
 
     // -----------------------------------------------------------------------
@@ -657,6 +671,11 @@ export default function ChatDashboard() {
                 body: JSON.stringify({ leadIds: Array.from(selectedLeadIds), templateName }),
             });
             const data = await res.json();
+            if (!res.ok) {
+                // Was silent: a refused bulk send (for example the credit limit) looked like nothing happened.
+                if (typeof addToast === 'function') addToast(data.error || 'Could not start the bulk send.', 'error', 'Bulk send not started');
+                return;
+            }
             if (data.campaignId) {
                 // Campaign started — progress will come via Socket.IO
                 setCampaignProgress({ campaignId: data.campaignId, total: selectedLeadIds.size, queued: selectedLeadIds.size, completed: 0, failed: 0 });
@@ -665,9 +684,9 @@ export default function ChatDashboard() {
             setBulkMode(false);
             setSelectedLeadIds(new Set());
         } catch {
-            // Bulk send failed — silent fail
+            if (typeof addToast === 'function') addToast('Could not reach the server. Check your connection and try again.', 'error', 'Bulk send not started');
         }
-    }, [selectedLeadIds]);
+    }, [selectedLeadIds, addToast]);
 
     // -----------------------------------------------------------------------
     // Derived state
@@ -688,6 +707,11 @@ export default function ChatDashboard() {
     // -----------------------------------------------------------------------
     return (
         <div className="flex flex-col h-[calc(100vh-100px)] sm:h-[calc(100vh-120px)] overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] shadow-sm">
+            {creditGate.blocked && (
+                <div role="alert" data-testid="credit-limit-banner" className="px-4 py-2 bg-red-50 border-b border-red-200 text-sm font-semibold text-red-800">
+                    {creditGate.message} Templates and new conversations are paused.
+                </div>
+            )}
             {/* Integration health banners */}
             {integrationHealth === 'degraded' && (
                 <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-sm text-amber-800">
@@ -790,12 +814,14 @@ export default function ChatDashboard() {
                             messages={messages}
                             typingActive={isTypingActive}
                             onSendMessage={handleSendMessage}
-                            onSendTemplate={() => setShowTemplatePicker(true)}
+                            onSendTemplate={openTemplatePicker}
                             onSendMedia={handleSendMedia}
                             onLoadOlderMessages={handleLoadOlderMessages}
                             hasOlderMessages={msgHasMore}
                             loadingOlder={msgLoading}
                             windowOpen={windowOpen}
+                            windowClosesAt={serviceWindow.closesAt}
+                            marketingLimitedUntil={marketingLimitedUntil}
                         />
                     </>
                 ) : (
@@ -822,7 +848,8 @@ export default function ChatDashboard() {
                 <BulkActionToolbar
                     selectedCount={selectedLeadIds.size}
                     selectedLeadIds={selectedLeadIds}
-                    onSendTemplate={() => setShowTemplatePicker(true)}
+                    onSendTemplate={openTemplatePicker}
+                    disabledReason={creditGate.blocked ? creditGate.message : ''}
                     campaignProgress={campaignProgress}
                     onDeselectAll={() => setSelectedLeadIds(new Set())}
                 />

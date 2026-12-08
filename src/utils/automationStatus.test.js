@@ -253,3 +253,19 @@ describe('newIdempotencyKey', () => {
     expect(k.length).toBeLessThanOrEqual(128);
   });
 });
+
+describe('describeAutomation — paused for the credit limit', () => {
+  it('a paused WhatsApp row says why, is not retryable and cannot be deleted by mistake', () => {
+    const d = describeAutomation({ channel: 'whatsapp', status: 'paused', displayStatus: 'paused', pauseReason: 'CREDIT_LIMIT', retryable: false, reason: 'Paused: credit limit' });
+    expect(d.statusLabel).toBe('Paused: credit limit');
+    expect(d.tone).toBe('amber');
+    expect(d.canRetry).toBe(false);
+    expect(d.reason).toBe('Paused: credit limit');
+  });
+  it('a paused AI call has the same label and no Retry or Cancel', () => {
+    const d = describeAutomation({ channel: 'voice', status: 'paused', displayStatus: 'paused' });
+    expect(d.statusLabel).toBe('Paused: credit limit');
+    expect(d.canRetry).toBe(false);
+    expect(d.canCancelCall).toBe(false);
+  });
+});

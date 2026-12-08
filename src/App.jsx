@@ -78,6 +78,8 @@ const EditProjectPage       = lazy(() => import('./pages/EditProjectPage'));
 const ProjectSettingsPage   = lazy(() => import('./pages/ProjectSettingsPage'));
 const MetaSocialPage        = lazy(() => import('./pages/MetaSocialPage'));
 const SalesPage             = lazy(() => import('./pages/SalesPage'));
+// The admin panel is its own tree (own auth, own layout), loaded only on /admin/*.
+const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 function PageLoader() {
     return (
@@ -113,12 +115,11 @@ function ChatSidebarController() {
     );
 }
 
-function App() {
+function OwnerApp() {
   return (
     <ThemeProvider>
     <AuthProvider>
       <NotificationProvider>
-        <Router>
           <ToastRenderer />
           <ChatSidebarController />
           <ErrorBoundary>
@@ -188,11 +189,22 @@ function App() {
             </Routes>
           </Suspense>
           </ErrorBoundary>
-        </Router>
       </NotificationProvider>
     </AuthProvider>
     </ThemeProvider>
   );
 }
 
+// /admin/* is matched before the owner tree so the admin panel never mounts the owner AuthProvider,
+// sidebar, notifications or chat sidebar. Previously every path was wrapped in the owner providers.
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><AdminApp /></Suspense>} />
+        <Route path="*" element={<OwnerApp />} />
+      </Routes>
+    </Router>
+  );
+}
 export default App;

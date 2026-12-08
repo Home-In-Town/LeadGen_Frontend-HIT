@@ -26,6 +26,7 @@ import TypingIndicator from './TypingIndicator';
 import MessageInputBar from './MessageInputBar';
 import MediaViewer from './MediaViewer';
 import { computeTails } from './utils/messageGrouping';
+import { metaLimitText, formatWaitHinglish } from '../../utils/waDelivery';
 
 const MessagePanel = ({
   leadId,
@@ -38,7 +39,9 @@ const MessagePanel = ({
   onLoadOlderMessages,
   hasOlderMessages = false,
   loadingOlder = false,
-  windowOpen = true, // NEW: 24-hour window status
+  windowOpen = true, // 24-hour window status (utils/waDelivery.computeServiceWindow)
+  windowClosesAt = null, // when the open window closes (Date | ISO string)
+  marketingLimitedUntil = null, // Meta 131049: marketing templates to this lead are limited until then
 }) => {
   const scrollContainerRef = useRef(null);
   const bottomRef = useRef(null);
@@ -96,6 +99,9 @@ const MessagePanel = ({
     setMediaViewerUrl(null);
   }, []);
 
+  const closesInMs = windowOpen && windowClosesAt ? new Date(windowClosesAt).getTime() - Date.now() : null;
+  const metaLimited = !!marketingLimitedUntil && new Date(marketingLimitedUntil).getTime() > Date.now();
+
   return (
     <div className="flex flex-col h-full relative">
       {/* Message scroll area with WhatsApp-style background */}
@@ -137,6 +143,7 @@ const MessagePanel = ({
           <MessageBubble
             key={message._id || message.tempId || index}
             message={message}
+            metaLimitedUntil={marketingLimitedUntil}
             showTail={tails[index]}
             onMediaClick={handleMediaClick}
           />
@@ -149,18 +156,36 @@ const MessagePanel = ({
         <div ref={bottomRef} />
       </div>
 
+      {/* 24-hour window OPEN: free text is allowed and is not subject to Meta's marketing limit, so suggest it */}
+      {windowOpen && leadId && closesInMs !== null && (
+        <div data-testid="window-open-banner" className="bg-green-50 dark:bg-green-900/20 border-t border-green-200 dark:border-green-800 px-4 py-2">
+          <div className="flex items-center gap-3">
+            <span className="material-symbols-outlined text-green-600 dark:text-green-400 text-xl flex-shrink-0">chat</span>
+            <p className="flex-1 min-w-0 text-xs text-green-800 dark:text-green-300">
+              <span className="font-semibold">24-hour window khuli hai ({formatWaitHinglish(closesInMs)} baad band hogi).</span>{' '}
+              Free text bhejiye: ye marketing template nahi hai, to Meta ki limit (131049) lagti nahi. Template ki zaroorat nahi.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* 24-hour window closed banner */}
       {!windowOpen && leadId && (
-        <div className="bg-amber-50 dark:bg-amber-900/20 border-t border-amber-200 dark:border-amber-800 px-4 py-3">
+        <div data-testid="window-closed-banner" className="bg-amber-50 dark:bg-amber-900/20 border-t border-amber-200 dark:border-amber-800 px-4 py-3">
           <div className="flex items-center gap-3">
             <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-xl flex-shrink-0">schedule</span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                24-hour reply window closed
+                24-hour reply window closed: only templates can be sent
               </p>
               <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                Send an approved template to reopen the conversation
+                Free text WhatsApp par nahi jayega. Approved template bhejiye; lead reply kare to text phir khul jayega.
               </p>
+              {metaLimited && (
+                <p data-testid="meta-limit-note" className="text-xs text-amber-800 dark:text-amber-200 mt-0.5">
+                  {metaLimitText(marketingLimitedUntil)}
+                </p>
+              )}
             </div>
             <button
               onClick={onSendTemplate}

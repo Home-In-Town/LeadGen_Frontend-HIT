@@ -34,6 +34,7 @@ const leadsApi = createApiInstance('/leads');
 const voiceApi = createApiInstance('/voice');
 const automationApi = createApiInstance('/lead-automation');
 const googleApi = createApiInstance('/google');
+const costingApi = createApiInstance('/costing');
 
 // Default export (leadsApi)
 export default leadsApi;
@@ -62,6 +63,7 @@ export const updateWhatsapp = (id, reply) => leadsApi.post(`/${id}/whatsapp-resu
 export const updateAiCall = (id, data) => leadsApi.post(`/${id}/ai-call-result`, data);
 export const updateLinkActivity = (id, data) => leadsApi.post(`/${id}/link-activity`, data);
 export const getSummary = (id) => leadsApi.get(`/${id}/summary`);
+export const getLeadWebConversations = (id) => leadsApi.get(`/${id}/web-conversations`);
 export const deleteLead = (id) => leadsApi.delete(`/${id}`);
 export const updateLead = (id, data) => leadsApi.put(`/${id}`, data);
 export const bulkDeleteLeads = (ids) => leadsApi.post('/bulk-delete', { ids });
@@ -295,6 +297,9 @@ export const listProjects            = ()                   => projectApi.get(''
 export const getProjectDetails       = (hitProjectId)       => projectApi.get(`/${hitProjectId}`);
 export const getProjectSettings      = (hitProjectId)       => projectApi.get(`/${hitProjectId}/settings`);
 export const updateProjectSettings   = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/settings`, data);
+// Priya (homeintown.ai voice agent) for this project
+export const getProjectPriya         = (hitProjectId)       => projectApi.get(`/${hitProjectId}/priya`);
+export const updateProjectPriya      = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/priya`, data);
 export const getProjectCampaigns     = (hitProjectId)       => projectApi.get(`/${hitProjectId}/campaigns`);
 export const getProjectLeads         = (hitProjectId, params) => projectApi.get(`/${hitProjectId}/leads`, { params });
 export const uploadProjectCampaign   = (hitProjectId, file, name) => {
@@ -344,6 +349,13 @@ export const initiateMetaSocialConnect = () => {
 export const getMetaSocialStatus       = ()     => metaSocialApi.get('/status');
 export const disconnectMetaSocial      = ()     => metaSocialApi.post('/disconnect');
 export const getMetaSocialPages        = ()     => metaSocialApi.get('/pages');
+// Instagram Login (separate from the Facebook connection above). Connect is a
+// top-level redirect so the backend's state cookie stays first-party.
+export const initiateInstagramLogin    = ()     => {
+    window.location.href = `${BASE_URL}/api/meta-social/instagram/connect`;
+};
+export const getInstagramLoginStatus   = ()     => metaSocialApi.get('/instagram/status');
+export const disconnectInstagramLogin  = ()     => metaSocialApi.post('/instagram/disconnect');
 export const subscribeFeedWebhook      = ()     => metaSocialApi.post('/subscribe-feed');
 
 // Create & Manage Posts (from OneEmployee)
@@ -423,3 +435,13 @@ export const getFBConversationMessages  = (conversationId, params) => messagingA
 export const sendFBMessageReply         = (data) => messagingApi.post('/facebook/send', data);
 export const getIGConversationMessages  = (conversationId, params) => messagingApi.get(`/instagram/${conversationId}`, { params });
 export const sendIGMessageReply         = (data) => messagingApi.post('/instagram/send', data);
+
+// ====== COSTING / USAGE (owner-only, read-only) ======
+// The backend scopes everything to the logged-in owner; no owner id is ever sent from here.
+export const getCostSummary = (params) => costingApi.get('/summary', { params });
+export const getCostMonth = (month) => costingApi.get('/month', { params: month ? { month } : {} });
+export const getCostMonths = (count) => costingApi.get('/months', { params: count ? { count } : {} });
+export const getLeadCost = (leadId) => costingApi.get(`/leads/${encodeURIComponent(leadId)}`);
+export const getLeadCostEvents = (leadId, params) => costingApi.get(`/leads/${encodeURIComponent(leadId)}/events`, { params });
+export const getCostPrices = () => costingApi.get('/prices');export const getCostWallet = () => costingApi.get('/wallet');
+export const getCostWalletLedger = (params) => costingApi.get('/wallet/ledger', { params });

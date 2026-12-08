@@ -15,11 +15,12 @@ const h = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   default: { get: vi.fn(() => Promise.resolve({ data: { data: { id: 'L1', first_name: 'Test' } } })) },
   getChatConversations: vi.fn(() => Promise.resolve({ data: { data: [], hasMore: false } })),
-  getChatMessages: vi.fn(() => Promise.resolve({ data: { data: [], hasMore: false } })),
+  getChatMessages: vi.fn(() => Promise.resolve({ data: { data: [], hasMore: false, window: { open: false, lastInboundAt: null, closesAt: null, templateOnly: true }, marketing: { limitedUntil: null } } })),
   sendChatMessage: vi.fn(),
   sendChatTemplate: vi.fn(),
   markChatAsRead: vi.fn(() => Promise.resolve({})),
   listWAPhoneNumbers: vi.fn(() => Promise.resolve({ data: { data: [] } })),
+  getCostWallet: vi.fn(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } })),
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock('../context/NotificationContext', () => ({ useNotifications: () => h.notif }));
@@ -51,7 +52,8 @@ vi.mock('../components/chat', () => ({
   ) : null),
 }));
 
-import { sendChatTemplate } from '../api';
+import { sendChatTemplate, getCostWallet } from '../api';
+import { resetCreditGate } from '../hooks/useCreditGate';
 import ChatDashboard from './ChatDashboard';
 
 const renderChat = () => render(
@@ -71,6 +73,8 @@ async function sendTemplate() {
 const bubbles = () => within(screen.getByRole('list', { name: 'messages' })).queryAllByRole('listitem');
 
 beforeEach(() => {
+  resetCreditGate();
+  vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'warn', state: 'ok' } }));
   h.notif = { socket: null, addToast: vi.fn() };
 });
 
@@ -123,5 +127,62 @@ describe('ChatDashboard — template send errors', () => {
     expect(bubbles()).toHaveLength(1);
     expect(h.notif.addToast).toHaveBeenCalledWith(
       'WhatsApp has not confirmed yet. Check in a minute before sending again.', 'info', 'Sending…');
+  });
+});
+
+describe('ChatDashboard — credit limit', () => {
+  it('shows a banner and refuses to open the template picker, with the reason', async () => {
+    vi.mocked(getCostWallet).mockImplementation(() => Promise.resolve({ data: { mode: 'on', state: 'limit_reached' } }));
+    renderChat();
+    expect((await screen.findByTestId('credit-limit-banner')).textContent).toMatch(/Credit limit reached, contact admin to add funds\./);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send template' }));
+    expect(h.notif.addToast).toHaveBeenCalledWith('Credit limit reached, contact admin to add funds.', 'error', 'Credit limit reached');
+    expect(screen.queryByRole('dialog', { name: 'Templates' })).not.toBeInTheDocument();
+    expect(sendChatTemplate).not.toHaveBeenCalled();
+  });
+  it('a 402 from the server keeps the bubble failed and toasts the credit message', async () => {
+    vi.mocked(sendChatTemplate).mockRejectedValue({
+      response: { status: 402, data: { success: false, code: 'CREDIT_LIMIT', error: 'Credit limit reached, contact admin to add funds.' } },
+    });
+    await sendTemplate();
+    await waitFor(() => expect(h.notif.addToast).toHaveBeenCalledWith('Credit limit reached, contact admin to add funds.', 'error', 'Template not sent'));
+    expect(bubbles()[0]).toHaveAttribute('data-status', 'failed');
+    expect(bubbles()[0]).toHaveTextContent('Credit limit reached, contact admin to add funds.');
+  });
+  it('no banner and the picker opens when the wallet is fine', async () => {
+    renderChat();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send template' }));
+    expect(screen.getByRole('dialog', { name: 'Templates' })).toBeInTheDocument();
+    expect(screen.queryByTestId('credit-limit-banner')).toBeNull();
+  });
+});
+
+describe('ChatDashboard â€” manual template send vs Meta 131049 (never blocked, retry later)', () => {
+  it('131049: the bubble and the toast say the Hinglish reason with the next attempt time, the code is kept', async () => {
+    const next = new Date(Date.now() + 9 * 3600e3).toISOString();
+    vi.mocked(sendChatTemplate).mockRejectedValue({
+      response: {
+        status: 429,
+        data: { error: 'Meta limited marketing messages to this contact.', errorCode: 131049, metaLimited: true, nextAllowedAt: next, retryAfterHours: 9 },
+      },
+    });
+    await sendTemplate();
+    expect(sendChatTemplate).toHaveBeenCalledWith('L1', { templateName: 'site_visit_offer' });   // manual send: always goes to Meta
+    const text = `Meta ne is user ke liye marketing messages limit kiye, 9 ghante baad dobara try hoga (code 131049)`;
+    await waitFor(() => expect(h.notif.addToast).toHaveBeenCalledWith(text, 'error', 'Template not sent'));
+    expect(bubbles()[0]).toHaveAttribute('data-status', 'failed');
+    expect(bubbles()[0]).toHaveTextContent('Meta ne is user ke liye marketing messages limit kiye, 9 ghante baad dobara try hoga');
+  });
+
+  it('131049 without a server time: the toast still names the limit and the default 24 h wait', async () => {
+    vi.mocked(sendChatTemplate).mockRejectedValue({
+      response: { status: 429, data: { error: 'Meta limited marketing messages to this contact.', errorCode: 131049 } },
+    });
+    await sendTemplate();
+    await waitFor(() => expect(h.notif.addToast).toHaveBeenCalledTimes(1));
+    expect(h.notif.addToast.mock.calls[0][0]).toMatch(/Meta ne is user ke liye marketing messages limit kiye, .* baad dobara try hoga \(code 131049\)$/);
+    expect(h.notif.addToast.mock.calls[0][1]).toBe('error');
+    expect(h.notif.addToast.mock.calls[0][2]).toBe('Template not sent');
+    expect(bubbles()[0]).toHaveTextContent(/Meta ne is user ke liye marketing messages limit kiye/);
   });
 });

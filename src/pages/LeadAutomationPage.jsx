@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import * as api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import useCreditGate from '../hooks/useCreditGate';
 import { KIND_LABEL } from '../utils/templateNames';
 import {
   describeAutomation,
@@ -59,6 +60,8 @@ const LeadAutomationPage = () => {
 
   const { user } = useAuth();
   const { socket, addToast, playChime } = useNotifications();
+  // Credit limit (mode on): Call now and scheduling cost money, so they say why they are off.
+  const creditGate = useCreditGate();
 
   /* ---------------------------------- */
   /* STATE */
@@ -503,6 +506,11 @@ const LeadAutomationPage = () => {
   const handleSaveAutomation = async () => {
     if (!selectedDate || !lead || isSaving) return;
 
+    if (creditGate.blocked) {
+      failSchedule(creditGate.message, 'Credit limit reached');
+      return;
+    }
+
     const isVoice = newAutomation.mode === 'voice';
     const errorTitle = isVoice ? 'Call not scheduled' : 'Not scheduled';
 
@@ -674,7 +682,9 @@ const LeadAutomationPage = () => {
   const ladderLine = describeLadder(overview.ladder);
 
   let callDisabledReason = null;
-  if (!voice) {
+  if (creditGate.blocked) {
+    callDisabledReason = creditGate.message;
+  } else if (!voice) {
     callDisabledReason = overviewError ? 'AI calling status is unavailable.' : 'Checking AI calling…';
   } else if (voice.inProgress) {
     callDisabledReason = 'A call to this lead is already in progress.';
