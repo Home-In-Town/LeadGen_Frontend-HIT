@@ -380,7 +380,10 @@ export default function WhatsAppSetupPage() {
                     connectMetaOAuth(response.authResponse.code)
                         .then(res => {
                             if (res.data.success) {
-                                addToast(`Connected ${res.data.data.addedPhoneNumbers?.length || 0} number(s) successfully!`, 'success');
+                                // Reconnect of an already-saved number: new token stored, paused messages resume.
+                                addToast(res.data.data.reconnectedPhoneNumbers?.length
+                                    ? res.data.data.message
+                                    : `Connected ${res.data.data.addedPhoneNumbers?.length || 0} number(s) successfully!`, 'success');
                                 setConnected(true);
                                 setStep('connected');
                                 reloadPhoneNumbers();
@@ -436,6 +439,8 @@ export default function WhatsAppSetupPage() {
             if (res.data.success) {
                 if (res.data.wabaSubscribedWarning) {
                     addToast(res.data.wabaSubscribedWarning, 'warning', 'Check incoming messages');
+                } else if (res.data.reconnected) {
+                    addToast('WhatsApp reconnected. Paused messages will resume.', 'success');
                 } else {
                     addToast('WhatsApp number connected successfully!', 'success');
                 }
@@ -560,9 +565,13 @@ export default function WhatsAppSetupPage() {
                     <div className={`${cardClass} mb-6 p-6 md:p-8`}>
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-500 mb-5">Connected Numbers</h2>
                         <div className="space-y-3">
-                            {phoneNumbers.map(num => (
+                            {phoneNumbers.map(num => {
+                                const tokenExpired = num.tokenExpired || num.status === 'TOKEN_EXPIRED';
+                                return (
                                 <div key={num.id || num.phoneNumberId} className={`flex items-center gap-4 p-4 rounded-2xl border ${
-                                    (num.status === 'PENDING' || num.status === 'PENDING_REVIEW')
+                                    tokenExpired
+                                        ? 'border-red-200 dark:border-red-900/40 bg-red-50/60 dark:bg-red-900/10'
+                                        : (num.status === 'PENDING' || num.status === 'PENDING_REVIEW')
                                         ? 'border-amber-200 dark:border-amber-900/30 bg-amber-50/50 dark:bg-amber-900/5'
                                         : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02]'
                                 }`}>
@@ -570,19 +579,35 @@ export default function WhatsAppSetupPage() {
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <p className="text-sm font-bold text-slate-900 dark:text-white">{num.display_phone_number || num.displayPhoneNumber}</p>
                                             {num.isDefault && <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#25D366]/10 text-[#25D366]">Default</span>}
-                                            {(num.status === 'PENDING' || num.status === 'PENDING_REVIEW' || num.quality_rating === 'UNKNOWN' || num.qualityRating === 'UNKNOWN') && num.status !== 'CONNECTED' && (
+                                            {tokenExpired && (
+                                                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                                    Connection expired
+                                                </span>
+                                            )}
+                                            {!tokenExpired && (num.status === 'PENDING' || num.status === 'PENDING_REVIEW' || num.quality_rating === 'UNKNOWN' || num.qualityRating === 'UNKNOWN') && num.status !== 'CONNECTED' && (
                                                 <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 animate-pulse">
                                                     Under Verification
                                                 </span>
                                             )}
                                         </div>
                                         <p className="text-xs text-slate-500 mt-0.5">{num.verified_name || num.verifiedName} • Quality: {num.quality_rating || num.qualityRating || '—'}</p>
-                                        {(num.status === 'PENDING' || num.qualityRating === 'UNKNOWN') && num.status !== 'CONNECTED' && (
+                                        {tokenExpired && (
+                                            <p className="text-[10px] text-red-600 dark:text-red-400 mt-1.5 leading-relaxed">
+                                                Meta no longer accepts this number's access token. Messages from this number are paused. Press Reconnect and log in with the same Meta account to resume them.
+                                            </p>
+                                        )}
+                                        {!tokenExpired && (num.status === 'PENDING' || num.qualityRating === 'UNKNOWN') && num.status !== 'CONNECTED' && (
                                             <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1.5 leading-relaxed">
                                                 Meta is reviewing your business. This typically takes 1-2 business days. You'll be able to send messages once verification is complete.
                                             </p>
                                         )}
                                     </div>
+                                    {tokenExpired && (
+                                        <button onClick={launchEmbeddedSignup} disabled={connecting}
+                                            className="text-[9px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-all">
+                                            {connecting ? 'Connecting…' : 'Reconnect'}
+                                        </button>
+                                    )}
                                     <button onClick={async () => {
                                         try {
                                             await registerWAPhoneNumber(num.id || num.phoneNumberId);
@@ -605,7 +630,8 @@ export default function WhatsAppSetupPage() {
                                         Remove
                                     </button>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                         <div className="mt-5 flex items-center justify-between">
                             <button onClick={() => setStep('select')}
