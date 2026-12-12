@@ -3,6 +3,7 @@ import { Outlet, Navigate } from 'react-router-dom';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import MobileBottomNav from '../components/MobileBottomNav';
+import WAConnectionBanner from '../components/WAConnectionBanner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -55,6 +56,7 @@ const DashboardLayout = () => {
           <Header onMenuClick={toggleSidebar} />
           <main className="flex-1 px-3 pt-4 pb-28 sm:px-5 sm:pt-5 sm:pb-8 md:px-7 overflow-auto">
             <div className="max-w-2xl mx-auto sm:max-w-7xl">
+              <WAConnectionBanner />
               <Outlet />
             </div>
           </main>

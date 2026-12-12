@@ -257,6 +257,8 @@ export const removeWAPhoneNumber  = (id)   => whatsappApi.delete(`/phone-numbers
 export const disconnectAllWA      = ()     => whatsappApi.delete('/phone-numbers/disconnect-all');
 export const setDefaultWAPhone    = (id)   => whatsappApi.patch(`/phone-numbers/${id}/default`);
 export const connectMetaOAuth     = (code) => whatsappApi.post('/connect/meta-oauth', { code });
+// { ok, expired: [{ phoneNumberId, displayPhoneNumber, since, isSending }], paused: { automations, jobs }, message }
+export const getWAConnectionHealth = ()    => whatsappApi.get('/connection-health');
 export const resubscribeWAWebhooks = ()     => whatsappApi.post('/resubscribe');
 export const registerWAPhoneNumber = (id, pin) => whatsappApi.post(`/phone-numbers/${id}/register`, pin ? { pin } : {});
 
