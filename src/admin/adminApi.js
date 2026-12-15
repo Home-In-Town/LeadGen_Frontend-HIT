@@ -51,3 +51,12 @@ export const patchBillingConfig = (body) => client.patch('/billing/config', body
 export const getBillingPreflight = () => client.get('/billing/preflight');
 export const getBillingSummary = () => client.get('/billing/summary');
 export const resumeBilling = () => client.post('/billing/resume', {});
+// ---- White-label agencies (backend routes/adminAgencyRoutes.js) ----
+export const listAgencies = (params) => client.get('/agencies', { params });
+export const createAgency = (body) => client.post('/agencies', body);
+export const getAgency = (id) => client.get(`/agencies/${encodeURIComponent(id)}`);
+export const updateAgency = (id, body) => client.patch(`/agencies/${encodeURIComponent(id)}`, body);
+export const listAgencyClients = (id, params) => client.get(`/agencies/${encodeURIComponent(id)}/clients`, { params });
+export const assignAgencyClient = (id, ownerId) => client.post(`/agencies/${encodeURIComponent(id)}/clients`, { ownerId });
+export const removeAgencyClient = (id, ownerId) => client.delete(`/agencies/${encodeURIComponent(id)}/clients/${encodeURIComponent(ownerId)}`);
+export const getAgencyUsage = (id, params) => client.get(`/agencies/${encodeURIComponent(id)}/usage`, { params });
