@@ -1,18 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { listProjects, syncProjects, deleteHitProject } from '../api';
+import { listProjects, syncProjects, deleteHitProject, getProfile, createHomeinTownAccount } from '../api';
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
-import { FEATURES } from '../config/phase';
 
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm hover:shadow-md transition-all';
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, checkAuth } = useAuth();
   const { addToast } = useNotifications();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [autoConnecting, setAutoConnecting] = useState(false);
+  const autoTriedRef = useRef(false);
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
 
@@ -25,6 +26,27 @@ const ProjectsPage = () => {
     } catch (err) {
       const msg = err.response?.data?.error || 'Failed to load projects';
       if (err.response?.status === 403) {
+        // Not linked — try auto-connect once silently
+        if (!autoTriedRef.current) {
+          autoTriedRef.current = true;
+          setAutoConnecting(true);
+          try {
+            const profRes = await getProfile();
+            const mobile = profRes.data?.mobile || '';
+            if (mobile.length === 10) {
+              const connectRes = await createHomeinTownAccount();
+              if (connectRes.data.success) {
+                addToast(connectRes.data.message || 'Projects connected!', 'success');
+                checkAuth();
+                // Retry fetch now that we're linked
+                setAutoConnecting(false);
+                fetchProjects();
+                return;
+              }
+            }
+          } catch { /* fall through to show no-mobile banner */ }
+          setAutoConnecting(false);
+        }
         setError('not_linked');
       } else {
         setError(msg);
@@ -39,15 +61,27 @@ const ProjectsPage = () => {
     fetchProjects();
   }, [fetchProjects]);
 
-  // ── Not linked state ────────────────────────────────────────────────────────
+  // ── Not linked / no mobile state ─────────────────────────────────────────
+  if (autoConnecting) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary/20 border-t-primary" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">Connecting to HomeInTown...</p>
+      </div>
+    );
+  }
+
   if (error === 'not_linked') {
     return (
       <div className="max-w-2xl mx-auto p-6">
         <div className="rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 p-8 text-center">
-          <span className="material-symbols-outlined text-5xl text-slate-300 dark:text-slate-600 mb-4 block">link_off</span>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">HomeInTown Not Connected</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-            Connect your HomeInTown account to see your real estate projects here and manage leads per project.
+          <span className="material-symbols-outlined text-5xl text-primary mb-4 block">apartment</span>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Set Up Your Projects</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">
+            Your mobile number is required to link your HomeInTown account and sync projects.
+          </p>
+          <p className="text-xs text-slate-400 dark:text-slate-500 mb-6">
+            Go to Profile → add your 10-digit mobile → Save. Projects will connect automatically.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
@@ -55,17 +89,15 @@ const ProjectsPage = () => {
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-emerald-600 px-6 py-3 text-[11px] font-black uppercase tracking-[0.15em] text-white shadow-lg shadow-primary/25 hover:shadow-xl transition-all"
             >
               <span className="material-symbols-outlined text-base">person</span>
-              Connect in Profile
+              Add Mobile in Profile
             </button>
-            <a
-              href="https://www.homeintown.in/login"
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              onClick={() => { autoTriedRef.current = false; fetchProjects(); }}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/15 px-6 py-3 text-[11px] font-black uppercase tracking-[0.15em] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-all"
             >
-              <span className="material-symbols-outlined text-base">open_in_new</span>
-              Create HomeInTown Account
-            </a>
+              <span className="material-symbols-outlined text-base">refresh</span>
+              Retry
+            </button>
           </div>
         </div>
       </div>

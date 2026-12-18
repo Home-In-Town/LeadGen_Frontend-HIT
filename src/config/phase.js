@@ -34,9 +34,8 @@ export const BRAND_GRADIENT = IS_PHASE_1
     ? 'linear-gradient(135deg, #F47B20, #FF9A44)'
     : 'linear-gradient(135deg, #0866FF, #58A6FF)';
 
-// Feature flags
+// Feature flags — all features enabled in both phases
 export const FEATURES = {
-    // Available in both phases
     crm:           true,
     leads:         true,
     campaigns:     true,
@@ -48,9 +47,11 @@ export const FEATURES = {
     metaSocial:    true,
     leadAutomation: true,
 
-    // Phase 2 only (HIT-connected features)
-    projects:      IS_PHASE_2,
-    hitIntegration: IS_PHASE_2,
-    hitLinking:    IS_PHASE_2,
-    addProject:    IS_PHASE_2,
+    // Projects + HIT always enabled — no Phase 1/2 split.
+    // If the owner has a HIT account the Projects page shows their data.
+    // If not, the page guides them to auto-connect.
+    projects:      true,
+    hitIntegration: true,
+    hitLinking:    true,
+    addProject:    true,
 };

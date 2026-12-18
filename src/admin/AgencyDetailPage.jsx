@@ -1,0 +1,237 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import AgencyForm from './AgencyForm';
+import OwnerPicker from './OwnerPicker';
+import {
+  assignAgencyClient, getAgency, getAgencyUsage, listAgencyClients, removeAgencyClient, updateAgency,
+} from './adminApi';
+import { btnGhost, btnPrimary, cardClass, errorMessage, formatDateTime, formatMicro, inputClass, monthOptions } from './format';
+
+const COMPONENT_LABELS = { telephony: 'Calls (telephony)', tts: 'Voice (TTS)', stt: 'Speech-to-text', llm: 'AI (LLM)', whatsapp: 'WhatsApp', email: 'Email', otp: 'OTP' };
+
+function Stat({ label, value, testId, tone = '' }) {
+  return (
+    <div className={cardClass}>
+      <p className="text-[11px] uppercase tracking-wider text-slate-500">{label}</p>
+      <p className={`text-lg font-black ${tone}`} data-testid={testId}>{value}</p>
+    </div>
+  );
+}
+
+function Usage({ agencyId }) {
+  const months = monthOptions(13);
+  const [month, setMonth] = useState(months[0]);
+  // `key` says which month the stored result is for; loading is derived, so the effect never sets state synchronously.
+  const [state, setState] = useState({ key: null, data: null, error: '' });
+  const key = `${agencyId}|${month}`;
+  useEffect(() => {
+    let alive = true;
+    getAgencyUsage(agencyId, { month })
+      .then(({ data }) => { if (alive) setState({ key, data, error: '' }); })
+      .catch((e) => { if (alive) setState({ key, data: null, error: errorMessage(e, 'Could not load usage') }); });
+    return () => { alive = false; };
+  }, [agencyId, month, key]);
+  const loading = state.key !== key;
+  const d = loading ? null : state.data;
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-3">
+        <h2 className="font-black">Usage and costing</h2>
+        <select aria-label="Month" className={inputClass} value={month} onChange={(e) => setMonth(e.target.value)}>
+          {months.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      {!loading && state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+      {d && (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Our cost" value={formatMicro(d.totals.costMicro)} testId="usage-cost" />
+            <Stat label="Charged to clients" value={formatMicro(d.totals.chargeMicro)} testId="usage-charge" />
+            <Stat label="Profit" value={formatMicro(d.totals.profitMicro)} testId="usage-profit" tone={d.totals.profitMicro < 0 ? 'text-red-600' : ''} />
+            <Stat label="Leads created" value={d.totals.leads} testId="usage-leads" />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className={`${cardClass} overflow-x-auto`}>
+              <p className="mb-2 text-sm font-semibold">By service</p>
+              <table className="w-full text-sm text-left">
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Service</th><th className="pr-3">Cost</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <tbody>
+                  {d.byComponent.map((c) => (
+                    <tr key={c.component} className="border-t border-slate-100">
+                      <td className="py-1.5 pr-3">{COMPONENT_LABELS[c.component] || c.component}</td>
+                      <td className="pr-3">{formatMicro(c.costMicro)}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
+                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                    </tr>
+                  ))}
+                  {!d.byComponent.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No usage this month.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className={`${cardClass} overflow-x-auto`}>
+              <p className="mb-2 text-sm font-semibold">By client</p>
+              <table className="w-full text-sm text-left">
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Client</th><th className="pr-3">Leads</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <tbody>
+                  {d.byClient.map((c) => (
+                    <tr key={c.ownerId} className="border-t border-slate-100">
+                      <td className="py-1.5 pr-3"><Link className="underline" to={`/admin/customers/${encodeURIComponent(c.ownerId)}`}>{c.name || c.ownerId}</Link></td>
+                      <td className="pr-3">{c.leads}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
+                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                    </tr>
+                  ))}
+                  {!d.byClient.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No client activity this month.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500">Charges come from each client's own wallet and prices (Customers and Pricing pages). This view adds them up per agency.</p>
+        </>
+      )}
+      {loading && <p className="text-sm text-slate-500">Loading...</p>}
+    </section>
+  );
+}
+
+function Clients({ agency, onChanged }) {
+  const [state, setState] = useState({ loading: true, rows: [], error: '' });
+  const [picked, setPicked] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    listAgencyClients(agency.id)
+      .then(({ data }) => { if (alive) setState({ loading: false, rows: data.clients || [], error: '' }); })
+      .catch((e) => { if (alive) setState({ loading: false, rows: [], error: errorMessage(e, 'Could not load clients') }); });
+    return () => { alive = false; };
+  }, [agency.id, reloadKey]);
+  const reload = () => { setReloadKey((k) => k + 1); onChanged(); };
+
+  async function add() {
+    if (!picked) return;
+    setMsg('');
+    try { await assignAgencyClient(agency.id, picked.id); setPicked(null); reload(); }
+    catch (e) { setMsg(errorMessage(e, 'Could not add the client')); }
+  }
+  async function remove(c) {
+    if (!window.confirm(`Move ${c.name || 'this client'} back to OneEmployee? They will then log in on oneemployee.in, not on ${agency.branding?.appName || agency.name}.`)) return;
+    setMsg('');
+    try { await removeAgencyClient(agency.id, c.ownerId); reload(); }
+    catch (e) { setMsg(errorMessage(e, 'Could not remove the client')); }
+  }
+
+  return (
+    <section className={`${cardClass} space-y-3`}>
+      <h2 className="font-black">Clients ({state.rows.length})</h2>
+      <p className="text-xs text-slate-500">Clients who sign up on the agency app are added here automatically. You can also move an existing OneEmployee customer into this agency.</p>
+      <div className="flex flex-wrap items-start gap-2">
+        <OwnerPicker label="Find a customer to add" onPick={setPicked} />
+        {picked && <span className="self-center text-sm" data-testid="picked-owner">{picked.name || 'Customer'} ••{picked.phoneLast4}</span>}
+        <button type="button" className={btnPrimary} disabled={!picked} onClick={add}>Add to agency</button>
+      </div>
+      {msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}
+      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Name</th><th className="pr-3">Email</th><th className="pr-3">Phone</th><th className="pr-3">Joined</th><th className="pr-3">Last login</th><th /></tr></thead>
+          <tbody>
+            {state.rows.map((c) => (
+              <tr key={c.ownerId} className="border-t border-slate-100" data-testid={`client-${c.ownerId}`}>
+                <td className="py-1.5 pr-3"><Link className="font-semibold underline" to={`/admin/customers/${encodeURIComponent(c.ownerId)}`}>{c.name || '(no name)'}</Link>{c.companyName && <span className="block text-xs text-slate-500">{c.companyName}</span>}</td>
+                <td className="pr-3">{c.email}</td><td className="pr-3">{c.phone}</td>
+                <td className="pr-3">{c.createdAt ? formatDateTime(c.createdAt) : ''}</td>
+                <td className="pr-3">{c.lastLoginAt ? formatDateTime(c.lastLoginAt) : ''}</td>
+                <td><button type="button" className="text-xs font-semibold text-red-600 underline" onClick={() => remove(c)}>Remove</button></td>
+              </tr>
+            ))}
+            {!state.loading && !state.rows.length && <tr><td colSpan={6} className="py-4 text-center text-slate-500">No clients yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export default function AgencyDetailPage() {
+  const { agencyId } = useParams();
+  const [state, setState] = useState({ loading: true, agency: null, error: '' });
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await getAgency(agencyId);
+      setState({ loading: false, agency: data.agency, error: '' });
+    } catch (e) {
+      setState({ loading: false, agency: null, error: errorMessage(e, 'Could not load the agency') });
+    }
+  }, [agencyId]);
+  useEffect(() => { load(); }, [load]);
+
+  const a = state.agency;
+  if (state.loading) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (!a) return <div className="space-y-2"><p role="alert" className="text-sm text-red-600">{state.error}</p><Link className="underline text-sm" to="/admin/agencies">Back to agencies</Link></div>;
+
+  async function save(body) {
+    const { data } = await updateAgency(a.id, body);
+    setState((s) => ({ ...s, agency: data.agency }));
+    setEditing(false);
+  }
+  async function toggleStatus() {
+    const next = a.status === 'active' ? 'suspended' : 'active';
+    if (next === 'suspended' && !window.confirm(`Suspend ${a.name}? All ${a.clientCount} clients will be logged out and cannot log in until you activate it again.`)) return;
+    setBusy(true);
+    try { const { data } = await updateAgency(a.id, { status: next }); setState((s) => ({ ...s, agency: data.agency })); }
+    catch (e) { window.alert(errorMessage(e, 'Could not change the status')); }
+    finally { setBusy(false); }
+  }
+
+  const b = a.branding || {};
+  return (
+    <div className="space-y-5">
+      <Link className="text-sm underline" to="/admin/agencies">All agencies</Link>
+      <div className="flex flex-wrap items-center gap-3">
+        {b.logoUrl && /^https?:/.test(b.logoUrl) && <img src={b.logoUrl} alt="" className="h-10 w-10 rounded-lg object-contain border border-slate-200 bg-white" />}
+        <div>
+          <h1 className="text-xl font-black">{a.name}</h1>
+          <p className="text-sm text-slate-500">{b.appName}{b.tagline ? ` · ${b.tagline}` : ''}</p>
+        </div>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`} data-testid="agency-status">{a.status === 'active' ? 'Active' : 'Suspended'}</span>
+        <div className="ml-auto flex gap-2">
+          {!editing && <button type="button" className={btnGhost} onClick={() => setEditing(true)}>Edit</button>}
+          <button type="button" className={btnGhost} disabled={busy} onClick={toggleStatus}>{a.status === 'active' ? 'Suspend' : 'Activate'}</button>
+        </div>
+      </div>
+
+      {editing ? (
+        <AgencyForm initial={a} onSubmit={save} onCancel={() => setEditing(false)} />
+      ) : (
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className={`${cardClass} text-sm space-y-1`}>
+            <p className="font-semibold">Setup</p>
+            <p>Agency key: <code className="font-mono">{a.slug}</code></p>
+            <p>App URL: {a.appUrl ? <a className="underline" href={a.appUrl} target="_blank" rel="noreferrer">{a.appUrl}</a> : 'not set'}</p>
+            <p>Allowed domains: {(a.domains || []).join(', ') || 'none'}</p>
+          </div>
+          <div className={`${cardClass} text-sm space-y-1`}>
+            <p className="font-semibold">Branding</p>
+            <p className="flex items-center gap-2">Colours:
+              <span className="inline-block h-4 w-4 rounded border" style={{ background: b.primaryColor || '#fff' }} title={b.primaryColor} />
+              <span className="inline-block h-4 w-4 rounded border" style={{ background: b.accentColor || '#fff' }} title={b.accentColor} />
+            </p>
+            <p>Support: {[b.supportEmail, b.supportPhone].filter(Boolean).join(' · ') || 'not set'}</p>
+            <p>Powered by OneEmployee: {b.showPoweredBy ? 'shown' : 'hidden'}</p>
+          </div>
+          <div className={`${cardClass} text-sm space-y-1`}>
+            <p className="font-semibold">Contact and limits</p>
+            <p>{[a.contact?.name, a.contact?.email, a.contact?.phone].filter(Boolean).join(' · ') || 'No contact'}</p>
+            <p>Clients: {a.clientCount}{a.limits?.maxClients ? ` of ${a.limits.maxClients}` : ' (no limit)'}</p>
+            <p>Sign-up on agency app: {a.features?.allowSignup ? 'open' : 'closed'}</p>
+          </div>
+        </div>
+      )}
+
+      <Usage agencyId={a.id} />
+      <Clients agency={a} onChanged={load} />
+    </div>
+  );
+}
