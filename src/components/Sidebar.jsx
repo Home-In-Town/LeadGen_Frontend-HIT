@@ -48,10 +48,7 @@ const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
       items: [
         { name: 'CRM', path: '/crm', icon: 'assignment' },
         { name: 'Users', path: '/users', icon: 'group' },
-        ...(FEATURES.projects && hitLinked
-          ? [{ name: 'Projects', path: '/projects', icon: 'apartment' }]
-          : []
-        ),
+        { name: 'Projects', path: '/projects', icon: 'apartment' },
         { name: 'Campaigns', path: '/campaigns', icon: 'campaign' },
       ],
     },
