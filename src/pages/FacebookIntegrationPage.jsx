@@ -218,6 +218,24 @@ function TabOverview({ status, campaigns, fbLeads, onConnect, onDisconnect, disc
                         <p className="text-sm text-red-700 dark:text-red-300">Your Facebook token has expired. Please reconnect.</p>
                     </div>
                 )}
+                {isConnected && status?.noPages && (
+                    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-red-500/10 border border-red-500/20 px-4 py-3">
+                        <span className="material-symbols-outlined text-red-500">error</span>
+                        <div>
+                            <p className="text-sm font-bold text-red-700 dark:text-red-300">No Facebook Pages found</p>
+                            <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">Leads cannot be captured. You must be a <strong>Page Admin</strong> (not Analyst or Advertiser) in Meta Business Suite. Disconnect and reconnect after fixing your page role.</p>
+                        </div>
+                    </div>
+                )}
+                {isConnected && status?.noPageTokens && !status?.noPages && (
+                    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-yellow-500/10 border border-yellow-500/20 px-4 py-3">
+                        <span className="material-symbols-outlined text-yellow-500">warning</span>
+                        <div>
+                            <p className="text-sm font-bold text-yellow-700 dark:text-yellow-300">Pages found but webhook subscription may be limited</p>
+                            <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">Your pages are under a Business Manager account. For real-time lead capture, ensure you have <strong>Page Admin</strong> role in Meta Business Suite, then reconnect.</p>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Stats grid */}
@@ -998,6 +1016,22 @@ const FacebookIntegrationPage = () => {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         if (params.toString()) window.history.replaceState({}, '', window.location.pathname);
+
+        // Show warnings from the OAuth callback redirect
+        const warning = params.get('warning');
+        if (warning === 'no_pages') {
+            addToast(
+                'Facebook connected but no pages were found. Make sure you are added as a Page Admin (not Analyst or Advertiser) in Meta Business Suite, then reconnect.',
+                'error',
+                12000
+            );
+        } else if (warning === 'bm_no_tokens') {
+            addToast(
+                'Facebook connected. Your pages are managed via Business Manager but we could not get page access tokens. To enable lead capture, make sure you have Page Admin role (not just Analyst/Advertiser) in Meta Business Suite.',
+                'warning',
+                12000
+            );
+        }
 
         Promise.all([
             loadStatus(),
