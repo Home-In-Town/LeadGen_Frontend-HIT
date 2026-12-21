@@ -44,6 +44,8 @@ export default function ProductEditorPage() {
   const [saving, setSaving] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [tplBusy, setTplBusy] = useState('');
+  const [pendingCover, setPendingCover] = useState(null);     // picked before first save
+  const [pendingGallery, setPendingGallery] = useState([]);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const loadTemplates = useCallback(async () => {
@@ -69,8 +71,13 @@ export default function ProductEditorPage() {
     try {
       if (isNew) {
         const r = await createProduct(body);
-        addToast('Saved. Next: generate WhatsApp templates.', 'success');
-        navigate(`/businesses/${type}/${r.data?.product?._id}`, { replace: true });
+        const newId = r.data?.product?._id;
+        // Images chosen before the first save are uploaded now.
+        let failed = 0;
+        if (pendingCover) await uploadProductMedia(newId, pendingCover, 'cover').catch(() => { failed++; });
+        for (const f of pendingGallery) await uploadProductMedia(newId, f, 'gallery').catch(() => { failed++; });
+        addToast(failed ? `Saved, but ${failed} image(s) failed. Add them again from this page.` : 'Saved. Next: generate WhatsApp templates.', failed ? 'error' : 'success');
+        navigate(`/businesses/${type}/${newId}`, { replace: true });
       } else {
         const r = await updateProduct(id, body);
         setForm({ ...EMPTY, ...(r.data?.product || {}) });
@@ -91,6 +98,11 @@ export default function ProductEditorPage() {
   const onCover = async (file) => {
     if (!file) return;
     try { const r = await uploadProductMedia(id, file, 'cover'); set('coverImage', r.data?.url || ''); addToast('Image uploaded', 'success'); }
+    catch (e) { addToast(e.response?.data?.error || 'Upload failed', 'error'); }
+  };
+  const onGallery = async (file) => {
+    if (!file) return;
+    try { const r = await uploadProductMedia(id, file, 'gallery'); set('galleryImages', [...(form.galleryImages || []), r.data?.url].filter(Boolean).slice(-5)); addToast('Image added', 'success'); }
     catch (e) { addToast(e.response?.data?.error || 'Upload failed', 'error'); }
   };
 
@@ -125,15 +137,37 @@ export default function ProductEditorPage() {
           <Field name="previousResults" title="Results so far" form={form} set={set} textarea max={500} />
           <Field name="clientsServed" title="Clients (names)" form={form} set={set} textarea max={200} />
         </div>
-        {!isNew && (
-          <div>
-            <label className={label} htmlFor="f-cover">Cover image (template header)</label>
-            <div className="flex items-center gap-3">
-              {form.coverImage && <img src={form.coverImage} alt="" className="h-14 w-24 rounded-lg object-cover" />}
-              <input id="f-cover" type="file" accept="image/jpeg,image/png" onChange={(e) => onCover(e.target.files?.[0])} className="text-xs" />
-            </div>
+      </section>
+
+      <section className={card} aria-label="Images">
+        <h2 className="font-bold text-slate-900 dark:text-white">Images (WhatsApp template headers)</h2>
+        <p className="text-xs text-slate-500">JPG or PNG, up to 5 MB. The cover heads the first template; gallery photos rotate across the other templates. You can add or remove images any time.</p>
+        <div>
+          <label className={label} htmlFor="f-cover">Cover image</label>
+          <div className="flex flex-wrap items-center gap-3">
+            {(form.coverImage || pendingCover) && <img src={pendingCover ? URL.createObjectURL(pendingCover) : form.coverImage} alt="Cover" className="h-16 w-28 rounded-lg object-cover" />}
+            <input id="f-cover" type="file" accept="image/jpeg,image/png" className="text-xs"
+              onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (isNew) setPendingCover(f); else onCover(f); e.target.value = ''; }} />
           </div>
-        )}
+        </div>
+        <div>
+          <label className={label} htmlFor="f-gallery">Gallery (up to 5)</label>
+          <div className="flex flex-wrap items-center gap-3">
+            {(form.galleryImages || []).map((url) => (
+              <span key={url} className="relative">
+                <img src={url} alt="" className="h-16 w-24 rounded-lg object-cover" />
+                <button type="button" aria-label="Remove image" onClick={() => set('galleryImages', (form.galleryImages || []).filter((u) => u !== url))}
+                  className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-red-600 text-white text-xs leading-5">×</button>
+              </span>
+            ))}
+            {pendingGallery.map((f, i) => <img key={i} src={URL.createObjectURL(f)} alt="" className="h-16 w-24 rounded-lg object-cover opacity-70" />)}
+            {((form.galleryImages || []).length + pendingGallery.length) < 5 && (
+              <input id="f-gallery" type="file" accept="image/jpeg,image/png" className="text-xs"
+                onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (isNew) setPendingGallery((g) => [...g, f].slice(0, 5)); else onGallery(f); e.target.value = ''; }} />
+            )}
+          </div>
+          {!isNew && <p className="text-[11px] text-slate-400 mt-1">Removing an image takes effect on Save.</p>}
+        </div>
       </section>
 
       <section className={card} aria-label="Services">
