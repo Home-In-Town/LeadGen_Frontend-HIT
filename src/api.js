@@ -229,6 +229,7 @@ export const getFBWebhookStatus = () => facebookApi.get('/webhook-status');
 export const syncFBCampaigns        = ()                  => facebookApi.post('/campaigns/sync');
 export const getFBCampaigns         = (params)            => facebookApi.get('/campaigns', { params });
 export const updateFBCampaignConfig = (campaignId, data)  => facebookApi.put(`/campaigns/${campaignId}/config`, data);
+export const setFBCampaignVisibility = (campaignIds)      => facebookApi.put('/campaigns/visibility', { campaignIds });
 
 // ====== EMAIL TEMPLATE ENDPOINTS ======
 const emailTemplateApi = createApiInstance('/email-templates');
