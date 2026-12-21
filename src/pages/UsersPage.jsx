@@ -16,7 +16,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { getFBCampaigns, listProjects } from '../api';
+import { getFBCampaigns } from '../api';
+import { loadBusinessOptions, BUSINESS_LABELS } from '../utils/businessOptions';
 import { buildAutomationToast } from '../utils/automationToast';
 import { useNotifications } from '../context/NotificationContext';
 import { BRAND_COLOR } from '../config/phase';
@@ -184,17 +185,19 @@ const UsersPage = () => {
     if (selectedUsers.size === 0) return;
     setFetchingProjects(true);
     try {
-      if (user?.hitLinked) {
-        const res = await listProjects();
-        const projectList = (res.data?.projects || []).map(p => ({
+      // Real-estate projects + agencies / products / hospitals.
+      const businesses = await loadBusinessOptions({ hitLinked: user?.hitLinked });
+      if (user?.hitLinked || businesses.length) {
+        const projectList = businesses.map(p => ({
           campaignId: p.hitProjectId,
           campaignName: p.projectName,
           status: 'ACTIVE',
           leadsCount: 0,
           city: p.city,
+          businessType: p.businessType,
         }));
         if (!projectList.length) {
-          addToast('No projects found. Sync your HomeInTown projects first.', 'warning');
+          addToast('No projects or businesses found. Add one under Projects first.', 'warning');
           return;
         }
         setCampaigns(projectList);
@@ -527,6 +530,7 @@ const UsersPage = () => {
                   <div className="flex items-center gap-2">
                     <span className={`h-2 w-2 rounded-full ${c.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                     <span className="text-sm font-bold text-slate-900 dark:text-white">{c.campaignName}</span>
+                    {c.businessType && <span className="text-[10px] font-bold uppercase text-slate-400">{BUSINESS_LABELS[c.businessType] || ''}</span>}
                   </div>
                   {c.leadsCount > 0 && (
                     <p className="mt-1 text-[10px] text-slate-400">{c.leadsCount} leads</p>
