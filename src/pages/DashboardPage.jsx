@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../context/NotificationContext';
 import { syncIntegrationStatus, getMeetings } from '../api';
+import HospitalTodayWidget from '../components/business/HospitalTodayWidget';
 
 /* -- stat card definitions -- */
 const STATS = [
@@ -331,7 +332,10 @@ const DashboardPage = () => {
         })}
       </div>
 
-      {/* -- UPCOMING MEETINGS ----------------------------- */}
+      {/* -- HOSPITAL: today's slots per doctor (only owners with hospitals) -- */}
+      <HospitalTodayWidget />
+
+      {/* -- UPCOMING MEETINGS (agency discovery calls, site visits, ...) -- */}
       {(() => {
         // Near-time (isSoon) pinned to the top, then by soonest scheduledAt.
         const sortedMeetings = [...meetings].sort((a, b) => {
@@ -371,7 +375,7 @@ const DashboardPage = () => {
               ) : sortedMeetings.length === 0 ? (
                 <div className="py-10 text-center">
                   <span className="material-symbols-outlined text-4xl mb-3 block" style={{ color: T.text3 }}>event_available</span>
-                  <p className="text-[13px]" style={{ color: T.text2 }}>No upcoming meetings. The AI will book site visits here automatically.</p>
+                  <p className="text-[13px]" style={{ color: T.text2 }}>No upcoming meetings. The AI books meetings, demos and site visits here automatically.</p>
                 </div>
               ) : sortedMeetings.map((m, idx) => (
                 <div key={m._id} onClick={() => m.leadId && navigate(`/lead/${m.leadId}`)}

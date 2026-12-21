@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { listProjects, syncProjects, deleteHitProject, getProfile, createHomeinTownAccount } from '../api';
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
+import BusinessTabs from '../components/BusinessTabs';
 
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm hover:shadow-md transition-all';
 
@@ -73,7 +74,8 @@ const ProjectsPage = () => {
 
   if (error === 'not_linked') {
     return (
-      <div className="max-w-2xl mx-auto p-6">
+      <div className="max-w-2xl mx-auto p-6 space-y-4">
+        <BusinessTabs active="real_estate" />
         <div className="rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 p-8 text-center">
           <span className="material-symbols-outlined text-5xl text-primary mb-4 block">apartment</span>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Set Up Your Projects</h2>
@@ -115,6 +117,7 @@ const ProjectsPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+      <BusinessTabs active="real_estate" />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
