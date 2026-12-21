@@ -25,9 +25,9 @@ import {
     resumeCampaign as apiResumeCampaign,
     deleteCampaign as apiDeleteCampaign,
     getChannelStatus,
-    listProjects,
     uploadProjectCampaign,
 } from '../api';
+import { loadBusinessOptions, BUSINESS_LABELS } from '../utils/businessOptions';
 import CampaignSelector from '../components/CampaignSelector';
 import ImportedLeadsTab from '../components/ImportedLeadsTab';
 
@@ -92,10 +92,8 @@ function UploadPanel({ onSuccess }) {
         getChannelStatus()
             .then(r => { if (r.data?.success) setChannelStatus(r.data); })
             .catch(() => {});
-        // Fetch projects for HIT-connected users
-        if (hitLinked) {
-            listProjects().then(r => setProjects(r.data?.projects || [])).catch(() => {});
-        }
+        // Real-estate projects (HIT-linked) + agencies / products / hospitals
+        loadBusinessOptions({ hitLinked }).then(setProjects).catch(() => {});
     }, [hitLinked]);
 
     const MAX_SIZE_MB = 20;
@@ -199,8 +197,8 @@ function UploadPanel({ onSuccess }) {
         setResult(null);
         try {
             let res;
-            if (hitLinked && selectedProjectId) {
-                // Upload under project — inherits project automation settings
+            if (selectedProjectId) {
+                // Upload under project / agency / product / hospital — inherits its automation settings
                 res = await uploadProjectCampaign(selectedProjectId, file);
             } else {
                 // Standard upload (non-HIT users or no project selected)
@@ -307,22 +305,29 @@ function UploadPanel({ onSuccess }) {
 
             {/* Project selector (HIT users) OR Facebook campaign selector */}
             <div className="mt-4">
-                {hitLinked ? (
+                {(hitLinked || projects.length > 0) ? (
                     <div>
                         <label className="block text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 mb-1.5">
-                            Assign to Project
+                            Assign to Project / Business
                         </label>
                         <select
                             value={selectedProjectId}
                             onChange={(e) => setSelectedProjectId(e.target.value)}
                             className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                         >
-                            <option value="">— Select a project (uses project automation settings) —</option>
-                            {projects.map(p => (
-                                <option key={p.hitProjectId} value={p.hitProjectId}>
-                                    {p.projectName} ({p.city || 'No city'})
-                                </option>
-                            ))}
+                            <option value="">— Select a project or business (uses its automation settings) —</option>
+                            {['real_estate', 'agency', 'product', 'hospital'].map(bt => {
+                                const group = projects.filter(p => (p.businessType || 'real_estate') === bt);
+                                return group.length ? (
+                                    <optgroup key={bt} label={BUSINESS_LABELS[bt]}>
+                                        {group.map(p => (
+                                            <option key={p.hitProjectId} value={p.hitProjectId}>
+                                                {p.projectName}{p.city ? ` (${p.city})` : ''}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                ) : null;
+                            })}
                         </select>
                         {selectedProjectId && (
                             <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
