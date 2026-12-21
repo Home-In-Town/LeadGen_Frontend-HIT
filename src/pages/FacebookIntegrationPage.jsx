@@ -29,6 +29,7 @@ import {
     updateFBCampaignConfig,
 } from '../api';
 import CampaignConfigModal from '../components/CampaignConfigModal';
+import CampaignPickerModal from '../components/CampaignPickerModal';
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -446,7 +447,7 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
     );
 }
 
-function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects }) {
+function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects, restricted, onChooseCampaigns }) {
     const ORDER = { ACTIVE: 0, PAUSED: 1, ARCHIVED: 2, DELETED: 3 };
     const sorted = [...campaigns].sort((a, b) => {
         // Default campaigns always first
@@ -468,13 +469,24 @@ function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnecte
                     {campaigns.length > 0 && <span className="ml-2 text-slate-400 text-base font-normal">({campaigns.length})</span>}
                 </h2>
                 {isConnected && (
-                    <button onClick={onSync} disabled={syncing}
-                        className="flex items-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
-                        <span className={`material-symbols-outlined text-base ${syncing ? 'animate-spin' : ''}`}>sync</span>
-                        {syncing ? 'Syncing…' : 'Sync Now'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button onClick={onChooseCampaigns}
+                            className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.04] text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
+                            <span className="material-symbols-outlined text-base">checklist</span>
+                            Choose Campaigns
+                        </button>
+                        <button onClick={onSync} disabled={syncing}
+                            className="flex items-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
+                            <span className={`material-symbols-outlined text-base ${syncing ? 'animate-spin' : ''}`}>sync</span>
+                            {syncing ? 'Syncing…' : 'Sync Now'}
+                        </button>
+                    </div>
                 )}
             </div>
+
+            {isConnected && restricted && (
+                <p className="text-xs text-slate-500 px-1">Sirf aapke chune hue campaigns dikh rahe hain. Badalne ke liye "Choose Campaigns" dabayein.</p>
+            )}
 
             {campaignsLoading && (
                 <div className="flex justify-center py-12"><Spinner size="lg" /></div>
@@ -953,6 +965,8 @@ const FacebookIntegrationPage = () => {
     const [loadError,   setLoadError]   = useState('');
     const [campaigns,   setCampaigns]   = useState([]);
     const [campsLoading, setCampsLoading] = useState(false);
+    const [campRestricted, setCampRestricted] = useState(false);
+    const [showPicker, setShowPicker] = useState(false);
     const [fbLeads,     setFbLeads]     = useState([]);
     const [leadsLoading, setLeadsLoading] = useState(false);
     const [syncing,     setSyncing]     = useState(false);
@@ -990,8 +1004,9 @@ const FacebookIntegrationPage = () => {
     const loadCampaigns = useCallback(async (quiet = false) => {
         if (!quiet) setCampsLoading(true);
         try {
-            const res = await getFBCampaigns({ limit: 200 });
+            const res = await getFBCampaigns({ limit: 500 });
             setCampaigns(res.data?.data || []);
+            setCampRestricted(!!res.data?.restricted);
             const sorted = (res.data?.data || []).sort((a, b) => new Date(b.lastSyncedAt) - new Date(a.lastSyncedAt));
             if (sorted[0]?.lastSyncedAt) setLastSynced(sorted[0].lastSyncedAt);
         } catch { /* ignore */ } finally {
@@ -1176,6 +1191,14 @@ const FacebookIntegrationPage = () => {
                         onMappingCreated={handleMappingCreated}
                         hitLinked={user?.hitLinked || false}
                         hitProjects={hitProjects}
+                        restricted={campRestricted}
+                        onChooseCampaigns={() => setShowPicker(true)}
+                    />
+                )}
+                {showPicker && (
+                    <CampaignPickerModal
+                        onClose={() => setShowPicker(false)}
+                        onSaved={() => loadCampaigns(true)}
                     />
                 )}
                 {activeTab === 'leads' && (
