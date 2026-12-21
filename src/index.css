@@ -257,3 +257,7 @@
 .animate-count-up { }
 .lux-card { background: #fff; border: 1px solid #E4E6EB; border-radius: 12px; }
 .icon-beige { border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+/* Native <select> dropdown options: keep readable in dark mode */
+.dark select { color-scheme: dark; }
+.dark select option { background-color: #0f172a; color: #f8fafc; }
