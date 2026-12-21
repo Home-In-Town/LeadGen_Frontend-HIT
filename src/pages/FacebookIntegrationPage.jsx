@@ -8,7 +8,8 @@
  *   Tab 4: Settings    — historical import, auto-sync toggle, disconnect
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { scopeFbLeads } from '../utils/fbScope';
 import { useNavigate } from 'react-router-dom';
 import {
     getFBStatus,
@@ -153,7 +154,8 @@ function TabOverview({ status, campaigns, fbLeads, onConnect, onDisconnect, disc
     const totalLeads  = (status?.pages || []).reduce(
         (s, p) => s + (p.forms || []).reduce((ss, f) => ss + (f.leads_count || 0), 0), 0
     );
-    const activeCamps = campaigns.filter(c => c.status === 'ACTIVE').length;
+    // Facebook ad campaigns only (default WhatsApp/Direct campaigns are not ads).
+    const activeCamps = campaigns.filter(c => c.status === 'ACTIVE' && !c.isDefault).length;
     // Use the DB count from status if available, otherwise fallback to fbLeads array length
     const crmLeadCount = status?.dbLeadCount ?? fbLeads.length;
 
@@ -981,6 +983,8 @@ const FacebookIntegrationPage = () => {
     const [campLocked, setCampLocked] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
     const [fbLeads,     setFbLeads]     = useState([]);
+    // Only leads of the saved campaigns (strict mode); old setup keeps all.
+    const scopedFbLeads = useMemo(() => scopeFbLeads(fbLeads, status), [fbLeads, status]);
     const [leadsLoading, setLeadsLoading] = useState(false);
     const [syncing,     setSyncing]     = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
@@ -1189,7 +1193,7 @@ const FacebookIntegrationPage = () => {
                     <TabOverview
                         status={status}
                         campaigns={campaigns}
-                        fbLeads={fbLeads}
+                        fbLeads={scopedFbLeads}
                         onConnect={handleConnect}
                         onDisconnect={handleDisconnect}
                         disconnecting={disconnecting}
@@ -1218,7 +1222,7 @@ const FacebookIntegrationPage = () => {
                 )}
                 {activeTab === 'leads' && (
                     <TabLeads
-                        leads={fbLeads}
+                        leads={scopedFbLeads}
                         leadsLoading={leadsLoading}
                         userId={userId.current}
                         campaigns={campaigns}
