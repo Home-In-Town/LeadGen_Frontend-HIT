@@ -8,7 +8,8 @@
  *   Tab 4: Settings    — historical import, auto-sync toggle, disconnect
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { scopeFbLeads } from '../utils/fbScope';
 import { useNavigate } from 'react-router-dom';
 import {
     getFBStatus,
@@ -26,6 +27,7 @@ import {
     getLeadAutomationHistory,
     listEmailTemplates,
     listProjects,
+    listEntities,
     updateFBCampaignConfig,
 } from '../api';
 import CampaignConfigModal from '../components/CampaignConfigModal';
@@ -153,7 +155,8 @@ function TabOverview({ status, campaigns, fbLeads, onConnect, onDisconnect, disc
     const totalLeads  = (status?.pages || []).reduce(
         (s, p) => s + (p.forms || []).reduce((ss, f) => ss + (f.leads_count || 0), 0), 0
     );
-    const activeCamps = campaigns.filter(c => c.status === 'ACTIVE').length;
+    // Facebook ad campaigns only (default WhatsApp/Direct campaigns are not ads).
+    const activeCamps = campaigns.filter(c => c.status === 'ACTIVE' && !c.isDefault).length;
     // Use the DB count from status if available, otherwise fallback to fbLeads array length
     const crmLeadCount = status?.dbLeadCount ?? fbLeads.length;
 
@@ -343,7 +346,7 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
             {expanded && (
                 <div className="p-4 space-y-3">
                     {/* Project Assignment (HIT-connected users) */}
-                    {hitLinked && (
+                    {(hitLinked || (projects || []).length > 0) && (
                         <div className="flex items-center gap-3 p-3 rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/20 dark:border-primary/30">
                             <span className="material-symbols-outlined text-primary text-lg">apartment</span>
                             <div className="flex-1 min-w-0">
@@ -355,9 +358,14 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
                                     className="mt-1 w-full rounded-lg border border-primary/20 dark:border-primary/30 bg-white dark:bg-slate-800/60 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/40"
                                 >
                                     <option value="">— Not assigned (use campaign settings) —</option>
-                                    {(projects || []).map(p => (
-                                        <option key={p.hitProjectId} value={p.hitProjectId}>{p.projectName} ({p.city || ''})</option>
-                                    ))}
+                                    {[['real_estate', 'Real Estate Projects'], ['agency', 'Agency / Services'], ['product', 'Products'], ['hospital', 'Hospitals']].map(([bt, label]) => {
+                                        const group = (projects || []).filter(p => (p.businessType || 'real_estate') === bt);
+                                        return group.length ? (
+                                            <optgroup key={bt} label={label}>
+                                                {group.map(p => <option key={p.hitProjectId} value={p.hitProjectId}>{p.projectName}{p.city ? ` (${p.city})` : ''}</option>)}
+                                            </optgroup>
+                                        ) : null;
+                                    })}
                                 </select>
                             </div>
                             {campaign.linkedHitProjectName && (
@@ -981,6 +989,8 @@ const FacebookIntegrationPage = () => {
     const [campLocked, setCampLocked] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
     const [fbLeads,     setFbLeads]     = useState([]);
+    // Only leads of the saved campaigns (strict mode); old setup keeps all.
+    const scopedFbLeads = useMemo(() => scopeFbLeads(fbLeads, status), [fbLeads, status]);
     const [leadsLoading, setLeadsLoading] = useState(false);
     const [syncing,     setSyncing]     = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
@@ -989,13 +999,23 @@ const FacebookIntegrationPage = () => {
     const userId = useRef(null);
 
     // ── HIT Projects (for project assignment) ──
+    // Real-estate projects (HIT) + agencies / products / hospitals, one list for assignment.
     const [hitProjects, setHitProjects] = useState([]);
     useEffect(() => {
-        if (user?.hitLinked) {
-            listProjects().then(res => {
-                setHitProjects(res.data?.projects || []);
-            }).catch(() => {}); // silent — projects list is optional
-        }
+        let alive = true;
+        Promise.allSettled([
+            user?.hitLinked ? listProjects() : Promise.resolve({ data: { projects: [] } }),
+            listEntities(),
+        ]).then(([pR, eR]) => {
+            if (!alive) return;
+            const hit = (pR.status === 'fulfilled' ? pR.value.data?.projects || [] : [])
+                .map(p => ({ ...p, businessType: 'real_estate' }));
+            const others = (eR.status === 'fulfilled' ? eR.value.data?.data || [] : [])
+                .filter(e => e.businessType !== 'real_estate' && e.isActive !== false)
+                .map(e => ({ hitProjectId: e.key, projectName: e.name, city: e.city, businessType: e.businessType }));
+            setHitProjects([...hit, ...others]);
+        });
+        return () => { alive = false; };
     }, [user?.hitLinked]);
 
     // ── load FB status ──
@@ -1189,7 +1209,7 @@ const FacebookIntegrationPage = () => {
                     <TabOverview
                         status={status}
                         campaigns={campaigns}
-                        fbLeads={fbLeads}
+                        fbLeads={scopedFbLeads}
                         onConnect={handleConnect}
                         onDisconnect={handleDisconnect}
                         disconnecting={disconnecting}
@@ -1218,7 +1238,7 @@ const FacebookIntegrationPage = () => {
                 )}
                 {activeTab === 'leads' && (
                     <TabLeads
-                        leads={fbLeads}
+                        leads={scopedFbLeads}
                         leadsLoading={leadsLoading}
                         userId={userId.current}
                         campaigns={campaigns}

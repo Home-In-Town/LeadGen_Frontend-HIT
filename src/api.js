@@ -298,6 +298,43 @@ export const getHitProjects          = ()     => ownersApi.get('/projects');
 // ====== PROJECT ENDPOINTS (HIT-connected users) ======
 const projectApi = createApiInstance('/projects');
 export const listProjects            = ()                   => projectApi.get('');
+
+// ── Businesses: agency / product (StandaloneProduct) + hospitals + one combined list ──
+const entitiesApi = createApiInstance('/entities');
+export const listEntities = (params = {}) => entitiesApi.get('', { params });
+const productsApi = createApiInstance('/products');
+export const listProducts          = ()             => productsApi.get('');
+export const getProduct            = (id)           => productsApi.get(`/${id}`);
+export const createProduct         = (data)         => productsApi.post('', data);
+export const updateProduct         = (id, data)     => productsApi.put(`/${id}`, data);
+export const deleteProduct         = (id)           => productsApi.delete(`/${id}`);
+export const uploadProductMedia    = (id, file, type = 'cover') => {
+    const fd = new FormData(); fd.append('file', file); fd.append('type', type);
+    return productsApi.post(`/${id}/media`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const generateProductTemplates = (id, data = {}) => productsApi.post(`/${id}/templates/generate`, data, { timeout: 180000 });
+export const listProductTemplates  = (id)           => productsApi.get(`/${id}/templates`);
+export const syncProductTemplates  = (id)           => productsApi.post(`/${id}/templates/sync`);
+export const retryProductTemplate  = (id, kind)     => productsApi.post(`/${id}/templates/${kind}/retry`);
+const hospitalsApi = createApiInstance('/hospitals');
+export const listHospitals         = ()             => hospitalsApi.get('');
+export const getHospital           = (id)           => hospitalsApi.get(`/${id}`);
+export const createHospital        = (data)         => hospitalsApi.post('', data);
+export const updateHospital        = (id, data)     => hospitalsApi.put(`/${id}`, data);
+export const deleteHospital        = (id)           => hospitalsApi.delete(`/${id}`);
+export const getSpecialties        = ()             => hospitalsApi.get('/specialties');
+export const createDoctor          = (hospitalId, data) => hospitalsApi.post(`/${hospitalId}/doctors`, data);
+export const updateDoctor          = (doctorId, data)   => hospitalsApi.put(`/doctors/${doctorId}`, data);
+export const deleteDoctor          = (doctorId)         => hospitalsApi.delete(`/doctors/${doctorId}`);
+export const getDoctorSlots        = (doctorId, params) => hospitalsApi.get(`/doctors/${doctorId}/slots`, { params });
+export const listDoctorLeaves      = (doctorId)         => hospitalsApi.get(`/doctors/${doctorId}/leaves`);
+export const addDoctorLeave        = (doctorId, data)   => hospitalsApi.post(`/doctors/${doctorId}/leaves`, data);
+export const deleteDoctorLeave     = (leaveId)          => hospitalsApi.delete(`/leaves/${leaveId}`);
+export const listAppointments      = (params = {})      => hospitalsApi.get('/appointments', { params });
+export const bookAppointment       = (data)             => hospitalsApi.post('/appointments', data);
+export const setAppointmentStatus  = (id, status, reason) => hospitalsApi.patch(`/appointments/${id}/status`, { status, reason });
+export const rescheduleAppointment = (id, startAt)      => hospitalsApi.post(`/appointments/${id}/reschedule`, { startAt });
+export const getHospitalDashboard  = (params = {})      => hospitalsApi.get('/dashboard', { params });
 export const getProjectDetails       = (hitProjectId)       => projectApi.get(`/${hitProjectId}`);
 export const getProjectSettings      = (hitProjectId)       => projectApi.get(`/${hitProjectId}/settings`);
 export const updateProjectSettings   = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/settings`, data);

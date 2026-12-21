@@ -48,7 +48,32 @@ const SECTOR_OPTIONS = [
   { value: 'healthcare',        label: 'Healthcare' },
   { value: 'financial_services',label: 'Financial Services' },
   { value: 'automotive',        label: 'Automotive' },
+  { value: 'digital_marketing', label: 'Agency / Digital Marketing' },
+  { value: 'consulting',        label: 'Consulting / Services' },
+  { value: 'ecommerce',         label: 'Product / E-commerce' },
+  { value: 'saas',              label: 'Software / SaaS' },
+  { value: 'general_services',  label: 'Other services' },
 ];
+
+// Default calling prompt per business category (loaded when the category changes and the
+// prompt is empty or still a default). Business facts (services, doctors, prices, free slots)
+// are added automatically per lead, so these only set the tone and the goal.
+export const CATEGORY_PROMPTS = {
+  digital_marketing: `You are {agentName}, a growth consultant at {companyName}, a performance-oriented digital marketing agency.
+Talk like a real person: short, warm, Hinglish if the customer uses it.
+1. Understand their business first: what they sell, city, current marketing, monthly ad budget, main goal (leads, sales, brand).
+2. Match 1-2 services to that goal and explain the result in simple words. Lead with performance marketing (Meta/Google ads tuned for cost per lead and ROI).
+3. Where it fits, pitch our AI automation: an AI calling agent that calls every new lead within minutes and talks like a human, plus WhatsApp automation that follows up automatically.
+4. Close every call by booking a free strategy meeting with a concrete day, date and time.
+Never promise guaranteed numbers. If not interested, thank them and end politely.`,
+  healthcare: `You are {agentName}, the front-desk assistant of {companyName}. Say you are a virtual assistant and the call may be recorded.
+Help the patient book, move or cancel an appointment with the right doctor. Offer only the free slots given to you, confirm name, doctor, weekday + date and time.
+Never diagnose or suggest medicines. For an emergency give the emergency number and ask them to call 112 now.`,
+  ecommerce: `You are {agentName} from {companyName}. Find out what the customer needs, explain the 2-3 benefits that fit, share the price range when asked, and move to one clear next step: order, demo or a callback with a time. Never invent offers.`,
+};
+CATEGORY_PROMPTS.consulting = CATEGORY_PROMPTS.digital_marketing;
+CATEGORY_PROMPTS.saas = CATEGORY_PROMPTS.ecommerce;
+CATEGORY_PROMPTS.general_services = CATEGORY_PROMPTS.ecommerce;
 
 // ── Default prompt ────────────────────────────────────────────────────────────
 const DEFAULT_PROMPT = `You are {agentName}, a confident and persuasive Indian sales executive calling on behalf of {companyName}.
@@ -430,11 +455,18 @@ const VoiceSettingsPanel = () => {
         </div>
         <div className={card}>
           <label className={`${label} mb-3`}>Business Sector</label>
-          <select value={sector} onChange={(e) => setSector(e.target.value)}
+          <select value={sector} onChange={(e) => {
+              const next = e.target.value;
+              setSector(next);
+              // Load the category's default prompt unless the owner wrote their own.
+              const isDefault = !customPrompt.trim() || customPrompt === DEFAULT_PROMPT || Object.values(CATEGORY_PROMPTS).includes(customPrompt);
+              if (isDefault && CATEGORY_PROMPTS[next]) setCustomPrompt(CATEGORY_PROMPTS[next]);
+            }}
+            aria-label="Business category"
             className={`${input} appearance-none cursor-pointer`}>
             {SECTOR_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <p className="mt-2 text-[10px] font-bold text-slate-400">Adds industry-specific vocabulary and pitch goals</p>
+          <p className="mt-2 text-[10px] font-bold text-slate-400">Sets the default prompt and pitch goals. Agency, product and hospital leads always use their own business details.</p>
           {errors.sector && <p className="mt-1 text-[11px] font-bold text-red-500">{errors.sector}</p>}
         </div>
       </div>

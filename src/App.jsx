@@ -76,6 +76,9 @@ const ProjectsPage          = lazy(() => import('./pages/ProjectsPage'));
 const AddProjectPage        = lazy(() => import('./pages/AddProjectPage'));
 const EditProjectPage       = lazy(() => import('./pages/EditProjectPage'));
 const ProjectSettingsPage   = lazy(() => import('./pages/ProjectSettingsPage'));
+const BusinessesPage        = lazy(() => import('./pages/BusinessesPage'));
+const ProductEditorPage     = lazy(() => import('./pages/ProductEditorPage'));
+const HospitalEditorPage    = lazy(() => import('./pages/HospitalEditorPage'));
 const MetaSocialPage        = lazy(() => import('./pages/MetaSocialPage'));
 const SalesPage             = lazy(() => import('./pages/SalesPage'));
 // The admin panel is its own tree (own auth, own layout), loaded only on /admin/*.
@@ -173,6 +176,10 @@ function OwnerApp() {
                 {FEATURES.projects && <Route path="/projects/new" element={<AddProjectPage />} />}
                 {FEATURES.projects && <Route path="/projects/:hitProjectId/edit" element={<EditProjectPage />} />}
                 {FEATURES.projects && <Route path="/projects/:hitProjectId" element={<ProjectSettingsPage />} />}
+                {FEATURES.projects && <Route path="/businesses/hospital" element={<BusinessesPage />} />}
+                {FEATURES.projects && <Route path="/businesses/hospital/:id" element={<HospitalEditorPage />} />}
+                {FEATURES.projects && <Route path="/businesses/:type" element={<BusinessesPage />} />}
+                {FEATURES.projects && <Route path="/businesses/:type/:id" element={<ProductEditorPage />} />}
                 <Route path="/meta-social" element={<MetaSocialPage />} />
                 <Route path="/meta-social/*" element={<MetaSocialPage />} />
               </Route>
