@@ -37,6 +37,9 @@ export const searchOwners = (search) => client.get('/owners', { params: { search
 
 export const getDashboard = (params) => client.get('/dashboard', { params });
 
+export const getCustomerFbCampaigns = (ownerId) => client.get(`/customers/${encodeURIComponent(ownerId)}/fb-campaigns`);
+export const saveCustomerFbCampaigns = (ownerId, body) => client.put(`/customers/${encodeURIComponent(ownerId)}/fb-campaigns`, body);
+
 export const listEntries = (params) => client.get('/entries', { params });
 export const createEntry = (body) => client.post('/entries', body);
 export const reverseEntry = (id, note) => client.post(`/entries/${encodeURIComponent(id)}/reverse`, { note });

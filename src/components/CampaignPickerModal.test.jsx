@@ -39,11 +39,20 @@ describe('CampaignPickerModal', () => {
         expect(onClose).toHaveBeenCalled();
     });
 
-    it('Show all clears the shortlist', async () => {
+    it('Clear + Save disconnects every campaign', async () => {
         getFBCampaigns.mockResolvedValue({ data: { data: rows, visibleCampaignIds: ['c1'] } });
         render(<CampaignPickerModal onClose={() => {}} onSaved={() => {}} />);
         await screen.findByText('Save (1)');
-        fireEvent.click(screen.getByText('Show all'));
+        fireEvent.click(screen.getByText('Clear'));
+        fireEvent.click(screen.getByText('Save (0)'));
         await waitFor(() => expect(setFBCampaignVisibility).toHaveBeenCalledWith([]));
+    });
+
+    it('Select shown ticks the filtered campaigns', async () => {
+        render(<CampaignPickerModal onClose={() => {}} onSaved={() => {}} />);
+        await screen.findByText('leadgeneration_dci');
+        fireEvent.change(screen.getByPlaceholderText('Search campaign name or ID'), { target: { value: 'whatsapp' } });
+        fireEvent.click(screen.getByText('Select shown'));
+        expect(screen.getByText('Save (1)')).toBeTruthy();
     });
 });

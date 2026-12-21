@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 vi.mock('./adminApi', () => ({
   getWalletCustomer: vi.fn(), getWalletLedger: vi.fn(), getOwnerOverrides: vi.fn(), getDashboard: vi.fn(),
   postFunds: vi.fn(), recheckWallet: vi.fn(), saveRule: vi.fn(),
+  getCustomerFbCampaigns: vi.fn(() => new Promise(() => {})), saveCustomerFbCampaigns: vi.fn(),
 }));
 import * as admin from './adminApi';
 import CustomerDetailPage from './CustomerDetailPage';

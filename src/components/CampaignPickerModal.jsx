@@ -64,7 +64,7 @@ export default function CampaignPickerModal({ onClose, onSaved }) {
             <div className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-xl">
                 <div className="p-5 border-b border-slate-200 dark:border-white/10">
                     <h3 className="text-base font-black text-slate-900 dark:text-white">Choose campaigns to show</h3>
-                    <p className="text-xs text-slate-500 mt-1">Sirf tick kiye hue campaigns OneEmployee mein dikhenge. Default campaigns hamesha dikhte hain.</p>
+                    <p className="text-xs text-slate-500 mt-1">Sirf tick kiye hue campaigns OneEmployee se connected rahenge: wahi dikhenge aur sirf unki leads aayengi. Baaki campaigns ki leads ignore hongi. Default campaigns hamesha dikhte hain.</p>
                     <input
                         value={search}
                         onChange={e => setSearch(e.target.value)}
@@ -87,7 +87,10 @@ export default function CampaignPickerModal({ onClose, onSaved }) {
                 </div>
                 {error && <p className="px-5 pb-2 text-xs font-bold text-red-600">{error}</p>}
                 <div className="p-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
-                    <button type="button" disabled={saving} onClick={() => save([])} className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white disabled:opacity-50">Show all</button>
+                    <div className="flex gap-3">
+                        <button type="button" disabled={saving || loading} onClick={() => setSelected(prev => new Set([...prev, ...shown.map(c => c.campaignId)]))} className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white disabled:opacity-50">Select shown</button>
+                        <button type="button" disabled={saving || loading} onClick={() => setSelected(new Set())} className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white disabled:opacity-50">Clear</button>
+                    </div>
                     <div className="flex gap-2">
                         <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200">Cancel</button>
                         <button type="button" disabled={saving || loading} onClick={() => save(selected)} className="px-4 py-2 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
