@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getDashboard, getOwnerOverrides, getWalletCustomer, getWalletLedger, recheckWallet } from './adminApi';
 import CustomerPrices from './CustomerPrices';
+import CustomerFbCampaigns from './CustomerFbCampaigns';
 import FundsDialog from './FundsDialog';
 import StatusPill from './StatusPill';
 import {
@@ -169,6 +170,7 @@ export default function CustomerDetailPage() {
       {c.unbilledCount > 0 && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{c.unbilledCount} usage events this month have no price yet and were not charged. Set the rate below to price them later.</p>}
       {prices.error && <p role="alert" className="text-sm text-red-600">{prices.error} <button type="button" className="underline" onClick={reload}>Retry</button></p>}
       {prices.rows && <CustomerPrices ownerId={c.ownerId} rows={prices.rows} onChanged={reload} />}
+      <CustomerFbCampaigns ownerId={c.ownerId} />
       <section className={cardClass} aria-label="Usage and profit">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">Usage and profit</h2>

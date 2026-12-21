@@ -447,7 +447,7 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
     );
 }
 
-function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects, restricted, onChooseCampaigns }) {
+function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects, restricted, locked, onChooseCampaigns }) {
     const ORDER = { ACTIVE: 0, PAUSED: 1, ARCHIVED: 2, DELETED: 3 };
     const sorted = [...campaigns].sort((a, b) => {
         // Default campaigns always first
@@ -470,10 +470,11 @@ function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnecte
                 </h2>
                 {isConnected && (
                     <div className="flex items-center gap-2">
-                        <button onClick={onChooseCampaigns}
-                            className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.04] text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
-                            <span className="material-symbols-outlined text-base">checklist</span>
-                            Choose Campaigns
+                        <button onClick={locked ? undefined : onChooseCampaigns} disabled={locked}
+                            title={locked ? 'Campaign selection is locked for this account' : undefined}
+                            className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.04] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
+                            <span className="material-symbols-outlined text-base">{locked ? 'lock' : 'checklist'}</span>
+                            {locked ? 'Campaigns Locked' : 'Choose Campaigns'}
                         </button>
                         <button onClick={onSync} disabled={syncing}
                             className="flex items-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-[0.2em] px-4 py-2.5 transition-all">
@@ -484,8 +485,19 @@ function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnecte
                 )}
             </div>
 
-            {isConnected && restricted && (
-                <p className="text-xs text-slate-500 px-1">Sirf aapke chune hue campaigns dikh rahe hain. Badalne ke liye "Choose Campaigns" dabayein.</p>
+            {isConnected && restricted && !campaignsLoading && fbCampaigns.length === 0 && (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/10 p-4 flex items-start gap-3">
+                    <span className="material-symbols-outlined text-amber-500 text-lg mt-0.5 flex-shrink-0">warning</span>
+                    <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                        Koi Facebook campaign connected nahi hai. {locked ? 'Campaign selection support team set karegi.' : '"Choose Campaigns" se campaigns select karke Save karein.'} Tab tak Facebook leads nahi aayengi.
+                    </p>
+                </div>
+            )}
+            {isConnected && restricted && fbCampaigns.length > 0 && (
+                <p className="text-xs text-slate-500 px-1">
+                    Sirf yeh {fbCampaigns.length} campaign(s) OneEmployee se connected hain. Baaki campaigns ki leads ignore hoti hain.
+                    {locked ? ' Selection support team ne lock ki hai.' : ' Badalne ke liye "Choose Campaigns" dabayein.'}
+                </p>
             )}
 
             {campaignsLoading && (
@@ -966,6 +978,7 @@ const FacebookIntegrationPage = () => {
     const [campaigns,   setCampaigns]   = useState([]);
     const [campsLoading, setCampsLoading] = useState(false);
     const [campRestricted, setCampRestricted] = useState(false);
+    const [campLocked, setCampLocked] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
     const [fbLeads,     setFbLeads]     = useState([]);
     const [leadsLoading, setLeadsLoading] = useState(false);
@@ -1007,6 +1020,7 @@ const FacebookIntegrationPage = () => {
             const res = await getFBCampaigns({ limit: 500 });
             setCampaigns(res.data?.data || []);
             setCampRestricted(!!res.data?.restricted);
+            setCampLocked(!!res.data?.locked);
             const sorted = (res.data?.data || []).sort((a, b) => new Date(b.lastSyncedAt) - new Date(a.lastSyncedAt));
             if (sorted[0]?.lastSyncedAt) setLastSynced(sorted[0].lastSyncedAt);
         } catch { /* ignore */ } finally {
@@ -1192,10 +1206,11 @@ const FacebookIntegrationPage = () => {
                         hitLinked={user?.hitLinked || false}
                         hitProjects={hitProjects}
                         restricted={campRestricted}
+                        locked={campLocked}
                         onChooseCampaigns={() => setShowPicker(true)}
                     />
                 )}
-                {showPicker && (
+                {showPicker && !campLocked && (
                     <CampaignPickerModal
                         onClose={() => setShowPicker(false)}
                         onSaved={() => loadCampaigns(true)}
