@@ -71,9 +71,22 @@ Help the patient book, move or cancel an appointment with the right doctor. Offe
 Never diagnose or suggest medicines. For an emergency give the emergency number and ask them to call 112 now.`,
   ecommerce: `You are {agentName} from {companyName}. Find out what the customer needs, explain the 2-3 benefits that fit, share the price range when asked, and move to one clear next step: order, demo or a callback with a time. Never invent offers.`,
 };
+Object.assign(CATEGORY_PROMPTS, {
+  real_estate: `You are {agentName}, a property advisor at {companyName}. Talk like a real person: short, warm, Hinglish if the customer uses it.
+1. The project the lead asked about is given to you. Pitch ONLY that project and the projects listed for this call; never name any other project.
+2. Ask 1-2 quick questions: budget, BHK/plot size, ready or under construction, when they plan to buy.
+3. Match their answers to the project's real details (location, price, RERA, amenities). Never invent prices or units.
+4. Close by booking a site visit with a concrete day, date and time.`,
+  insurance: `You are {agentName} from {companyName}. Understand the customer's family, age and goal (protection, tax saving, savings), explain the one plan that fits in simple words, and book a short consultation call with a day and time. Never promise returns that are not guaranteed.`,
+  education: `You are {agentName}, an admission counsellor at {companyName}. Ask what course or career the student wants, explain the course, outcomes and fees that fit, and book a counselling session or campus visit with a day and time.`,
+  financial_services: `You are {agentName}, a financial advisor at {companyName}. Understand the customer's goal and amount, explain the product that fits in simple words, never promise unguaranteed returns, and book a planning call with a day and time.`,
+  automotive: `You are {agentName} from {companyName}. Ask which model, budget and finance need the customer has, share the matching variant, EMI and offer, and book a test drive with a day and time.`,
+  general: `You are {agentName} from {companyName}. Understand what the customer needs in one or two questions, explain the most relevant benefit of our service, and agree one next step (meeting, demo or callback) with a day and time.`,
+});
 CATEGORY_PROMPTS.consulting = CATEGORY_PROMPTS.digital_marketing;
 CATEGORY_PROMPTS.saas = CATEGORY_PROMPTS.ecommerce;
 CATEGORY_PROMPTS.general_services = CATEGORY_PROMPTS.ecommerce;
+const isDefaultPrompt = (p) => !String(p || '').trim() || Object.values(CATEGORY_PROMPTS).includes(p);
 
 // ── Default prompt ────────────────────────────────────────────────────────────
 const DEFAULT_PROMPT = `You are {agentName}, a confident and persuasive Indian sales executive calling on behalf of {companyName}.
@@ -458,9 +471,14 @@ const VoiceSettingsPanel = () => {
           <select value={sector} onChange={(e) => {
               const next = e.target.value;
               setSector(next);
-              // Load the category's default prompt unless the owner wrote their own.
-              const isDefault = !customPrompt.trim() || customPrompt === DEFAULT_PROMPT || Object.values(CATEGORY_PROMPTS).includes(customPrompt);
-              if (isDefault && CATEGORY_PROMPTS[next]) setCustomPrompt(CATEGORY_PROMPTS[next]);
+              // Main prompt follows the category: a default prompt is swapped at once;
+              // a prompt the owner wrote is only replaced after asking.
+              const nextPrompt = CATEGORY_PROMPTS[next];
+              if (!nextPrompt || nextPrompt === customPrompt) return;
+              if (isDefaultPrompt(customPrompt) || customPrompt === DEFAULT_PROMPT
+                || window.confirm('Replace your AI prompt with the default prompt for this category? (Your current text will be replaced.)')) {
+                setCustomPrompt(nextPrompt);
+              }
             }}
             aria-label="Business category"
             className={`${input} appearance-none cursor-pointer`}>
@@ -501,10 +519,10 @@ const VoiceSettingsPanel = () => {
           <div>
             <p className={label}>AI Prompt</p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              Tell the AI how to behave on every call. Write it in plain language — the system automatically adds customer name, project details, call history, and your documents.
+              Main prompt: how the AI talks for your business category. Each project, agency or product page adds its own pitch on top for its leads. If a lead belongs to a different kind of business (for example a real-estate project while this prompt is for an agency), that business's own prompt is used instead of this one.
             </p>
           </div>
-          <button onClick={() => setCustomPrompt(DEFAULT_PROMPT)}
+          <button onClick={() => setCustomPrompt(CATEGORY_PROMPTS[sector] || DEFAULT_PROMPT)}
             className="flex items-center gap-1 rounded-[10px] border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.15em] text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all">
             <span className="material-symbols-outlined text-[14px]">content_copy</span>
             Load Default
