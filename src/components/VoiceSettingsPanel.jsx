@@ -7,6 +7,7 @@ import {
   listVoiceDocuments,
   deleteVoiceDocument,
 } from '../api';
+import { EXPRESSIVE_SARVAM_VOICES, RECOMMENDED_EXPRESSIVE, personaLabel } from './VoicePicker';
 
 // ── Voice options ─────────────────────────────────────────────────────────────
 const VOICE_OPTIONS = {
@@ -356,7 +357,7 @@ const VoiceSettingsPanel = () => {
             <p className={label}>TTS Voice</p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               {isSarvamVoice(selectedVoice)
-                ? `Sarvam · ${sarvamDisplayName(selectedVoice)} · Indian AI voice`
+                ? `Sarvam · ${personaLabel(sarvamDisplayName(selectedVoice))} · Indian AI voice`
                 : `Google Chirp3 HD · ${selectedVoice}`}
             </p>
           </div>
@@ -368,7 +369,7 @@ const VoiceSettingsPanel = () => {
             <span className="material-symbols-outlined text-[12px]">
               {isSarvamVoice(selectedVoice) ? 'record_voice_over' : 'voice_chat'}
             </span>
-            {isSarvamVoice(selectedVoice) ? 'Sarvam bulbul:v3' : 'Google Chirp3 HD'}
+            {isSarvamVoice(selectedVoice) ? (/^[a-z]+_[a-z]{2,4}_/.test(sarvamDisplayName(selectedVoice)) ? 'Sarvam bulbul:v4' : 'Sarvam bulbul:v3') : 'Google Chirp3 HD'}
           </span>
         </div>
 
@@ -425,6 +426,37 @@ const VoiceSettingsPanel = () => {
               </div>
             ))}
             <p className="mt-1 text-[10px] font-bold text-slate-400">37 voices · Hindi, Hinglish, Marathi and more.</p>
+          </div>
+        )}
+
+        {/* Sarvam expressive voices (bulbul:v4-flash) */}
+        {isSarvamVoice(selectedVoice) && (
+          <div className="mt-5 border-t border-slate-200/70 dark:border-white/10 pt-4">
+            <p className="mb-1 text-[9px] font-black uppercase tracking-[0.25em] text-orange-500 flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[13px]">auto_awesome</span>Expressive · New
+            </p>
+            <p className="mb-3 text-[10px] text-slate-400">More emotional, natural call tones (★ = recommended for sales calls).</p>
+            {[
+              { label: 'Female', list: EXPRESSIVE_SARVAM_VOICES.female },
+              { label: 'Male',   list: EXPRESSIVE_SARVAM_VOICES.male },
+            ].map(({ label: lbl, list }) => (
+              <div key={lbl} className="mb-3">
+                <p className="mb-2 text-[9px] font-black uppercase tracking-[0.25em] text-slate-400">{lbl}</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {list.map((v) => {
+                    const key = `sarvam:${v}`;
+                    return (
+                      <button key={key} onClick={() => setSelectedVoice(key)}
+                        className={`rounded-[12px] border px-2 py-2 text-[11px] font-medium capitalize transition-all ${
+                          selectedVoice === key
+                            ? 'border-orange-400 bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 shadow-sm'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:border-orange-300 hover:text-orange-600'
+                        }`}>{RECOMMENDED_EXPRESSIVE.includes(v) ? '★ ' : ''}{personaLabel(v)}</button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
