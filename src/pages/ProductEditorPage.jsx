@@ -178,7 +178,7 @@ export default function ProductEditorPage() {
 
       <section className={card} aria-label="AI and automation">
         <h2 className="font-bold text-slate-900 dark:text-white">AI calling + WhatsApp</h2>
-        <Field name="aiPrompt" title="How the AI should talk (leave empty to use the default for this category)" form={form} set={set} textarea max={5000} />
+        <Field name="aiPrompt" title="Business prompt for this business's leads (adds to your main AI Voice prompt; leave empty for the default)" form={form} set={set} textarea max={5000} />
         <div className="flex flex-wrap gap-5 text-sm">
           {[['aiEnabled', 'AI on'], ['autoCallEnabled', 'AI call new leads'], ['autoWaEnabled', 'WhatsApp templates']].map(([k, l]) => (
             <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={form[k] !== false} onChange={(e) => set(k, e.target.checked)} />{l}</label>
