@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   getProduct, createProduct, updateProduct, uploadProductMedia,
-  generateProductTemplates, listProductTemplates, syncProductTemplates, retryProductTemplate,
+  generateProductTemplates, listProductTemplates, syncProductTemplates, retryProductTemplate, editProductTemplate,
 } from '../api';
 import { useNotifications } from '../context/NotificationContext';
 import BusinessTabs from '../components/BusinessTabs';
 import ServiceItemsEditor from '../components/business/ServiceItemsEditor';
 import EntityTemplatesPanel from '../components/business/EntityTemplatesPanel';
+import ImagePicker from '../components/business/ImagePicker';
 
 const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5 space-y-4';
 const label = 'block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1';
@@ -46,6 +47,7 @@ export default function ProductEditorPage() {
   const [tplBusy, setTplBusy] = useState('');
   const [pendingCover, setPendingCover] = useState(null);     // picked before first save
   const [pendingGallery, setPendingGallery] = useState([]);
+  const [uploading, setUploading] = useState('');   // 'cover' | 'gallery'
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const loadTemplates = useCallback(async () => {
@@ -95,15 +97,32 @@ export default function ProductEditorPage() {
     finally { setTplBusy(''); }
   };
 
+  const editTpl = async (kind, body) => {
+    setTplBusy(`edit:${kind}`);
+    try {
+      await editProductTemplate(id, kind, body);
+      addToast('Submitted to Meta for approval', 'success');
+      await loadTemplates();
+      return true;
+    } catch (e) {
+      addToast(e.response?.data?.error || 'Resubmit failed', 'error');
+      return false;
+    } finally { setTplBusy(''); }
+  };
+
   const onCover = async (file) => {
     if (!file) return;
+    setUploading('cover');
     try { const r = await uploadProductMedia(id, file, 'cover'); set('coverImage', r.data?.url || ''); addToast('Image uploaded', 'success'); }
     catch (e) { addToast(e.response?.data?.error || 'Upload failed', 'error'); }
+    finally { setUploading(''); }
   };
   const onGallery = async (file) => {
     if (!file) return;
+    setUploading('gallery');
     try { const r = await uploadProductMedia(id, file, 'gallery'); set('galleryImages', [...(form.galleryImages || []), r.data?.url].filter(Boolean).slice(-5)); addToast('Image added', 'success'); }
     catch (e) { addToast(e.response?.data?.error || 'Upload failed', 'error'); }
+    finally { setUploading(''); }
   };
 
   if (loading) return <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
@@ -141,17 +160,17 @@ export default function ProductEditorPage() {
 
       <section className={card} aria-label="Images">
         <h2 className="font-bold text-slate-900 dark:text-white">Images (WhatsApp template headers)</h2>
-        <p className="text-xs text-slate-500">JPG or PNG, up to 5 MB. The cover heads the first template; gallery photos rotate across the other templates. You can add or remove images any time.</p>
+        <p className="text-xs text-slate-500">JPG or PNG, up to 5 MB. Click the box or drop an image on it. The cover heads the first template; gallery photos rotate across the other templates. Add or remove images any time.</p>
         <div>
-          <label className={label} htmlFor="f-cover">Cover image</label>
+          <p className={label}>Cover image</p>
           <div className="flex flex-wrap items-center gap-3">
             {(form.coverImage || pendingCover) && <img src={pendingCover ? URL.createObjectURL(pendingCover) : form.coverImage} alt="Cover" className="h-16 w-28 rounded-lg object-cover" />}
-            <input id="f-cover" type="file" accept="image/jpeg,image/png" className="text-xs"
-              onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (isNew) setPendingCover(f); else onCover(f); e.target.value = ''; }} />
+            <ImagePicker label={form.coverImage || pendingCover ? 'Change cover' : 'Upload cover'} busy={uploading === 'cover'} onError={(m) => addToast(m, 'error')}
+              onPick={(f) => (isNew ? setPendingCover(f) : onCover(f))} />
           </div>
         </div>
         <div>
-          <label className={label} htmlFor="f-gallery">Gallery (up to 5)</label>
+          <p className={label}>Gallery ({(form.galleryImages || []).length + pendingGallery.length}/5)</p>
           <div className="flex flex-wrap items-center gap-3">
             {(form.galleryImages || []).map((url) => (
               <span key={url} className="relative">
@@ -162,11 +181,11 @@ export default function ProductEditorPage() {
             ))}
             {pendingGallery.map((f, i) => <img key={i} src={URL.createObjectURL(f)} alt="" className="h-16 w-24 rounded-lg object-cover opacity-70" />)}
             {((form.galleryImages || []).length + pendingGallery.length) < 5 && (
-              <input id="f-gallery" type="file" accept="image/jpeg,image/png" className="text-xs"
-                onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (isNew) setPendingGallery((g) => [...g, f].slice(0, 5)); else onGallery(f); e.target.value = ''; }} />
+              <ImagePicker label="Add photo" busy={uploading === 'gallery'} onError={(m) => addToast(m, 'error')}
+                onPick={(f) => (isNew ? setPendingGallery((g) => [...g, f].slice(0, 5)) : onGallery(f))} />
             )}
           </div>
-          {!isNew && <p className="text-[11px] text-slate-400 mt-1">Removing an image takes effect on Save.</p>}
+          {!isNew && <p className="text-[11px] text-slate-400 mt-1">Removing an image takes effect on Save. New images are saved at once.</p>}
         </div>
       </section>
 
@@ -194,6 +213,7 @@ export default function ProductEditorPage() {
           onRegenerate={() => runTpl('generate', () => generateProductTemplates(id, { force: true }))}
           onSync={() => runTpl('sync', () => syncProductTemplates(id))}
           onRetry={(kind) => runTpl(`retry:${kind}`, () => retryProductTemplate(id, kind))}
+          onEdit={editTpl}
         />
       )}
 

@@ -316,6 +316,7 @@ export const generateProductTemplates = (id, data = {}) => productsApi.post(`/${
 export const listProductTemplates  = (id)           => productsApi.get(`/${id}/templates`);
 export const syncProductTemplates  = (id)           => productsApi.post(`/${id}/templates/sync`);
 export const retryProductTemplate  = (id, kind)     => productsApi.post(`/${id}/templates/${kind}/retry`);
+export const editProductTemplate   = (id, kind, body) => productsApi.put(`/${id}/templates/${kind}`, { body }, { timeout: 120000 });
 const hospitalsApi = createApiInstance('/hospitals');
 export const listHospitals         = ()             => hospitalsApi.get('');
 export const getHospital           = (id)           => hospitalsApi.get(`/${id}`);
