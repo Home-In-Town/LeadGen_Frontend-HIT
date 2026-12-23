@@ -5,7 +5,8 @@ import {
   COMPONENT_META, providerLabel,
 } from './costFormat';
 
-const POLL_MS = 30000;
+// Socket call/WA updates already refresh via refreshKey; this is only a slow safety net.
+const POLL_MS = 120000;
 
 // Cost pill next to the lead name. It must never break the lead page: while loading, on any error
 // (including 404 for a lead with no ledger) or without a leadId it renders nothing.

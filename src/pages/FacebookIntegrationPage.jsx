@@ -1090,7 +1090,7 @@ const FacebookIntegrationPage = () => {
 
         // Auto-sync campaigns every 5 minutes silently
         syncIntervalRef.current = setInterval(() => {
-            loadCampaigns(true);
+            if (document.visibilityState === 'visible') loadCampaigns(true);   // not in background tabs
         }, 5 * 60 * 1000);
 
         return () => clearInterval(syncIntervalRef.current);

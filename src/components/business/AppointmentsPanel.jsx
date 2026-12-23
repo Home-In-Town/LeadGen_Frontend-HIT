@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listAppointments, getDoctorSlots, bookAppointment, setAppointmentStatus } from '../../api';
 import { useNotifications } from '../../context/NotificationContext';
+import { istToday, formatIst } from '../../utils/ist';
 
 const input = 'p-2 bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-lg text-sm text-slate-900 dark:text-white';
-const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-const time = (d) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
+const todayIST = () => istToday();
+const time = (d) => formatIst(d, 'time');
 const NEXT = { booked: ['confirmed', 'checked_in', 'cancelled'], confirmed: ['checked_in', 'no_show', 'cancelled'], checked_in: ['completed', 'no_show'] };
 
 // Day view: pick doctor + date, see free slots (system computed) and bookings; book / check-in / complete.

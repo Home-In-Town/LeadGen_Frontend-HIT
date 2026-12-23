@@ -169,11 +169,15 @@ describe('CostingPanel', () => {
     const { unmount } = renderPanel();
     await screen.findByTestId('total-inr');
     const before = getCostSummary.mock.calls.length;
+    const monthsBefore = getCostMonths.mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(30500); });
+    expect(getCostSummary.mock.calls.length).toBe(before);              // no 30 s polling any more
+    await act(async () => { await vi.advanceTimersByTimeAsync(90000); });   // 2 min tick
     expect(getCostSummary.mock.calls.length).toBeGreaterThan(before);
+    expect(getCostMonths.mock.calls.length).toBe(monthsBefore);        // month list not refetched on silent refresh
     unmount();
     const after = getCostSummary.mock.calls.length;
-    await act(async () => { await vi.advanceTimersByTimeAsync(65000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250000); });
     expect(getCostSummary.mock.calls.length).toBe(after);
   });
 

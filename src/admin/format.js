@@ -3,7 +3,8 @@ import { formatInr } from '../components/costing/costFormat';
 export { formatInr };
 
 // The backend buckets by IST day.
-export const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+export { istToday } from '../utils/ist';
+import { istToday } from '../utils/ist';
 
 export const addDays = (day, n) => {
   const d = new Date(`${day}T00:00:00Z`);

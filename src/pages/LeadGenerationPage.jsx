@@ -161,7 +161,13 @@ const LeadGenerationPage = () => {
       setTimeout(() => setLastUpdateType(prev => prev === type ? null : prev), 6000);
     };
 
-    const handleWhatsapp = async (data) => { handleUpdate(data, 'whatsapp'); await fetchWhatsAppMessages(); };
+    // A burst of WhatsApp events (sent, delivered, read, reply) refetches the chat once.
+    let chatTimer = null;
+    const handleWhatsapp = (data) => {
+      handleUpdate(data, 'whatsapp');
+      clearTimeout(chatTimer);
+      chatTimer = setTimeout(() => { fetchWhatsAppMessages(); }, 400);
+    };
     const handleCall = (data) => { handleUpdate(data, 'call'); setCostRefreshKey((k) => k + 1); };
     const handleLink = (data) => { if (!data.automationId) handleUpdate(data, 'analytics'); };
 
@@ -170,6 +176,7 @@ const LeadGenerationPage = () => {
     socket.on('link_update', handleLink);
 
     return () => {
+      clearTimeout(chatTimer);
       socket.emit('leave_lead', id);
       socket.off('connect', setupLive);
       socket.off('whatsapp_update', handleWhatsapp);

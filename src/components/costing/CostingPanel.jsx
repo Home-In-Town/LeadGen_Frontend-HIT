@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getCostSummary, getCostMonth, getCostMonths, getCostPrices } from '../../api';
+import { istToday } from '../../utils/ist';
 import {
   formatInr, formatQuantity, formatMonthLabel, formatDayLabel, formatShare, shareOf,
   basisKeys, BASIS_META, COMPONENT_META, COMPONENT_ORDER, componentLabel, componentColor, providerLabel,
@@ -9,7 +10,9 @@ import {
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm';
 const subCard = 'rounded-xl border border-slate-200 dark:border-white/10 p-4';
 const chipBase = 'px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors';
-const POLL_MS = 30000;
+// Live numbers refresh every 2 min while the tab is visible (was 30 s: 3 API calls each time).
+const POLL_MS = 120000;
+const FOCUS_MIN_GAP_MS = 30000;   // tab focus refreshes at most this often
 const RANGES = [
   { id: 'today', label: 'Today', days: 1 },
   { id: '7d', label: '7 days', days: 7 },
@@ -17,7 +20,6 @@ const RANGES = [
 ];
 
 // The backend buckets by IST day, so the default range must use the IST date, not the browser's.
-const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const addDays = (day, n) => {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -357,6 +359,8 @@ export default function CostingPanel() {
   const [error, setError] = useState(null);
   const [showPrices, setShowPrices] = useState(false);
   const reqId = useRef(0);
+  const monthsLoaded = useRef(false);
+  const lastLoadAt = useRef(0);
 
   const isPast = mode === 'month' && month !== current;
   const customInvalid = rangeId === 'custom' && (!custom.from || !custom.to || custom.from > custom.to
@@ -378,15 +382,17 @@ export default function CostingPanel() {
       const { from, to } = getRange();
       // MTD + projection always describe the month being looked at (current month in range mode).
       const monthKey = mode === 'month' ? month : current;
+      // The month list (last 12 months) rarely changes: fetched on visible loads, not on silent refreshes.
       const [s, m, ms] = await Promise.all([
         getCostSummary({ from, to }),
         getCostMonth(monthKey),
-        getCostMonths(12),
+        silent && monthsLoaded.current ? Promise.resolve(null) : getCostMonths(12),
       ]);
+      lastLoadAt.current = Date.now();
       if (id !== reqId.current) return; // a newer request superseded this one
       setSummary(s.data);
       setMonthData(m.data);
-      setMonths(ms.data?.months || []);
+      if (ms) { setMonths(ms.data?.months || []); monthsLoaded.current = true; }
       setError(null);
     } catch (e) {
       if (id !== reqId.current) return;
@@ -403,9 +409,10 @@ export default function CostingPanel() {
   useEffect(() => {
     if (isPast) return undefined;
     const tick = () => { if (document.visibilityState === 'visible') load({ silent: true }); };
+    const onFocus = () => { if (Date.now() - lastLoadAt.current >= FOCUS_MIN_GAP_MS) tick(); };
     const t = setInterval(tick, POLL_MS);
-    window.addEventListener('focus', tick);
-    return () => { clearInterval(t); window.removeEventListener('focus', tick); };
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(t); window.removeEventListener('focus', onFocus); };
   }, [load, isPast]);
 
   const hasData = summary && (summary.totalInr > 0 || (summary.byComponent || []).length > 0);

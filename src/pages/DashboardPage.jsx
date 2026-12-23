@@ -65,10 +65,13 @@ const DashboardPage = () => {
   const [showAdd,       setShowAdd]       = useState(false);
   const [showImport,    setShowImport]    = useState(false);
 
+  // Refetch only when the signed-in account changes, not when the user object is re-created.
+  const userId = user?.id;
+  const userRole = user?.role;
   const fetchDashboardData = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
+    if (!userId) { setLoading(false); return; }
     setLoading(true);
-    const p = { userId: user.id, role: user.role };
+    const p = { userId, role: userRole };
     try {
       const [uR, lR, cR, chR, clR, aR, mR] = await Promise.allSettled([
         api.getAllUsers(p),
@@ -76,7 +79,7 @@ const DashboardPage = () => {
         api.listCampaigns(p),
         api.getChatConversations(),
         api.getCallLogs(p),
-        api.getCreatorAutomations(user.id),
+        api.getCreatorAutomations(userId),
         getMeetings({ scope: 'upcoming', limit: 20 }),
       ]);
       if (uR.status  === 'fulfilled') setUsers(uR.value.data || []);
@@ -91,7 +94,7 @@ const DashboardPage = () => {
       if (mR.status  === 'fulfilled') setMeetings(mR.value.data?.data || []);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
-  }, [user]);
+  }, [userId, userRole]);
 
   useEffect(() => { fetchDashboardData(); }, [fetchDashboardData]);
 

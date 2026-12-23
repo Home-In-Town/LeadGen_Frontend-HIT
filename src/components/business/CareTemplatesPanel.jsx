@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listCareTemplates, submitCareTemplates, listCareReminders } from '../../api';
 import { useNotifications } from '../../context/NotificationContext';
+import { formatIst } from '../../utils/ist';
 
 const STATUS = {
   approved: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -9,7 +10,7 @@ const STATUS = {
   not_submitted: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
 };
 const SENT = { sent: 'text-emerald-600', pending: 'text-slate-500', processing: 'text-slate-500', skipped: 'text-amber-600', failed: 'text-red-600', cancelled: 'text-slate-400' };
-const fmt = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmt = (d) => formatIst(d, 'short');   // IST on every device
 
 /**
  * Hospital care journey: the 7 appointment WhatsApp messages (confirm, reminders, no-show,
