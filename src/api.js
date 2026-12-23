@@ -258,6 +258,12 @@ export const removeWAPhoneNumber  = (id)   => whatsappApi.delete(`/phone-numbers
 export const disconnectAllWA      = ()     => whatsappApi.delete('/phone-numbers/disconnect-all');
 export const setDefaultWAPhone    = (id)   => whatsappApi.patch(`/phone-numbers/${id}/default`);
 export const connectMetaOAuth     = (code) => whatsappApi.post('/connect/meta-oauth', { code });
+
+// White-label OAuth handoff (public pages on oneemployee.in/connect/*). No session needed:
+// the signed `h` token identifies the white-label owner. Plain axios so no login redirect.
+export const getOAuthHandoffInfo      = (h)       => axios.get(`${BASE_URL}/api/oauth-handoff/info`, { params: { h } });
+export const connectMetaOAuthHandoff  = (code, h) => axios.post(`${BASE_URL}/api/whatsapp/connect/meta-oauth-handoff`, { code, h });
+export const fbHandoffConnectUrl      = (h)       => `${BASE_URL}/api/facebook/connect-handoff?h=${encodeURIComponent(h)}`;
 // { ok, expired: [{ phoneNumberId, displayPhoneNumber, since, isSending }], paused: { automations, jobs }, message }
 export const getWAConnectionHealth = ()    => whatsappApi.get('/connection-health');
 export const resubscribeWAWebhooks = ()     => whatsappApi.post('/resubscribe');
