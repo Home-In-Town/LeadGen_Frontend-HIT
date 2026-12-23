@@ -66,6 +66,7 @@ const GoogleIntegrationPage = lazy(() => import('./pages/GoogleIntegrationPage')
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsOfServicePage = lazy(() => import('./pages/TermsOfServicePage'));
 const DataDeletionPage = lazy(() => import('./pages/DataDeletionPage'));
+const ConnectHandoffPage = lazy(() => import('./pages/ConnectHandoffPage'));
 const CallLogsPage = lazy(() => import('./pages/CallLogsPage'));
 const CampaignPage = lazy(() => import('./pages/CampaignPage'));
 const WhatsAppSetupPage = lazy(() => import('./pages/WhatsAppSetupPage'));
@@ -143,6 +144,10 @@ function OwnerApp() {
                 <Route path="/terms" element={<TermsOfServicePage />} />
                 {/* Required by Meta for App Review and for going Live. */}
                 <Route path="/data-deletion" element={<DataDeletionPage />} />
+                {/* White-label apps connect Facebook / WhatsApp through these (Meta only allows this domain). */}
+                <Route path="/connect/facebook" element={<ConnectHandoffPage mode="facebook" />} />
+                <Route path="/connect/whatsapp" element={<ConnectHandoffPage mode="whatsapp" />} />
+                <Route path="/connect/done" element={<ConnectHandoffPage mode="done" />} />
                 {/* Sales presentation + plans (oneemployee.in, before login) */}
                 {IS_PHASE_2 && <Route path="/sales" element={<SalesPage />} />}
                 {IS_PHASE_2 && <Route path="/pricing" element={<Navigate to={{ pathname: '/sales', hash: '#pricing' }} replace />} />}
