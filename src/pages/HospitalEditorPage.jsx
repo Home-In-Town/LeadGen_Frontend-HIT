@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getHospital, createHospital, updateHospital } from '../api';
+import { getHospital, createHospital, updateHospital, uploadHospitalMedia } from '../api';
 import { useNotifications } from '../context/NotificationContext';
 import BusinessTabs from '../components/BusinessTabs';
 import DoctorsPanel from '../components/business/DoctorsPanel';
 import AppointmentsPanel from '../components/business/AppointmentsPanel';
+import ImagePicker from '../components/business/ImagePicker';
+import CareTemplatesPanel from '../components/business/CareTemplatesPanel';
+import SequencePanel from '../components/business/SequencePanel';
 
 const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5 space-y-4';
 const label = 'block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1';
 const input = 'w-full p-2.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl text-sm text-slate-900 dark:text-white';
 const EMPTY = {
   name: '', type: 'hospital', about: '', address: { line: '', city: '', state: '', pincode: '', mapUrl: '' }, phones: [], emergencyNumber: '',
-  email: '', website: '', opdHours: '', facilities: [], insurancePanels: [],
+  email: '', website: '', opdHours: '', facilities: [], insurancePanels: [], coverImage: '', gallery: [],
+  aiPrompt: '', aiEnabled: true, autoCallEnabled: true, autoWaEnabled: true,
   slotConfig: { defaultSlotMinutes: 15, bookingWindowDays: 14, minLeadMinutes: 30, reminderBeforeMinutes: 30, requireStaffConfirm: false },
 };
 const csv = (a) => (a || []).join(', ');
@@ -26,6 +30,7 @@ export default function HospitalEditorPage() {
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState('');
   const set = (k, v) => setH((x) => ({ ...x, [k]: v }));
   const setAddr = (k, v) => setH((x) => ({ ...x, address: { ...x.address, [k]: v } }));
   const setSlot = (k, v) => setH((x) => ({ ...x, slotConfig: { ...x.slotConfig, [k]: v } }));
@@ -58,6 +63,19 @@ export default function HospitalEditorPage() {
     } catch (e) { addToast(e.response?.data?.error || 'Save failed', 'error'); }
     finally { setSaving(false); }
   };
+
+  const upload = async (file, type) => {
+    setUploading(type);
+    try {
+      const r = await uploadHospitalMedia(id, file, type);
+      const url = r.data?.url;
+      if (type === 'cover') set('coverImage', url);
+      else if (type === 'gallery') setH((x) => ({ ...x, gallery: [...(x.gallery || []), url].slice(-10) }));
+      addToast('Image uploaded', 'success');
+    } catch (e) { addToast(e.response?.data?.error || 'Upload failed', 'error'); }
+    finally { setUploading(''); }
+  };
+  const removeGallery = (url) => setH((x) => ({ ...x, gallery: (x.gallery || []).filter((g) => g !== url) }));
 
   if (loading) return <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
 
@@ -97,6 +115,41 @@ export default function HospitalEditorPage() {
         </div>
       </section>
 
+      <section className={card} aria-label="Images">
+        <h2 className="font-bold text-slate-900 dark:text-white">Images</h2>
+        {isNew ? <p className="text-xs text-slate-500">Save the hospital first, then add a cover photo and gallery.</p> : (
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="space-y-1">
+              {h.coverImage && <img src={h.coverImage} alt="Cover" className="h-16 w-28 rounded-lg object-cover bg-slate-100" />}
+              <ImagePicker label={h.coverImage ? 'Change cover' : 'Upload cover'} busy={uploading === 'cover'} onError={(m) => addToast(m, 'error')} onPick={(file) => upload(file, 'cover')} />
+            </div>
+            {(h.gallery || []).map((g) => (
+              <div key={g} className="relative">
+                <img src={g} alt="" className="h-16 w-16 rounded-lg object-cover bg-slate-100" />
+                <button type="button" aria-label="Remove photo" onClick={() => removeGallery(g)} className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-white shadow text-slate-500 text-xs">×</button>
+              </div>
+            ))}
+            {(h.gallery || []).length < 10 && <ImagePicker label="Add photo" busy={uploading === 'gallery'} onError={(m) => addToast(m, 'error')} onPick={(file) => upload(file, 'gallery')} />}
+          </div>
+        )}
+        <p className="text-xs text-slate-500">The cover photo is used as the header image of WhatsApp messages. Press Save after removing a photo.</p>
+      </section>
+
+      <section className={card} aria-label="AI settings">
+        <h2 className="font-bold text-slate-900 dark:text-white">AI calls and WhatsApp</h2>
+        <div>
+          <label className={label} htmlFor="h-prompt">Business prompt for this hospital's patients (adds to your main AI Voice prompt for healthcare)</label>
+          <textarea id="h-prompt" rows={4} className={input} value={h.aiPrompt || ''} placeholder="e.g. Be gentle and brief. Mention free parking and cashless insurance. Push morning OPD slots."
+            onChange={(e) => set('aiPrompt', e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-4">
+          {[['aiEnabled', 'AI on'], ['autoCallEnabled', 'AI call new leads'], ['autoWaEnabled', 'WhatsApp messages']].map(([k, l]) => (
+            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={h[k] !== false} onChange={(e) => set(k, e.target.checked)} />{l}</label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500">The AI books appointments only in free slots of your doctors, then the patient gets a WhatsApp confirmation.</p>
+      </section>
+
       <section className={card} aria-label="Slot settings">
         <h2 className="font-bold text-slate-900 dark:text-white">Appointment slots</h2>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -131,6 +184,16 @@ export default function HospitalEditorPage() {
             <h2 className="font-bold text-slate-900 dark:text-white">Appointments</h2>
             <AppointmentsPanel hospitalId={id} doctors={doctors} />
           </section>
+          <section className={card} aria-label="Care messages">
+            <h2 className="font-bold text-slate-900 dark:text-white">Patient care messages (WhatsApp)</h2>
+            <CareTemplatesPanel hospitalId={id} />
+          </section>
+          {h.entityKey && (
+            <section className={card} aria-label="Marketing sequence">
+              <h2 className="font-bold text-slate-900 dark:text-white">Marketing sequence for new leads</h2>
+              <SequencePanel entityKey={h.entityKey} />
+            </section>
+          )}
         </>
       )}
 

@@ -342,6 +342,22 @@ export const bookAppointment       = (data)             => hospitalsApi.post('/a
 export const setAppointmentStatus  = (id, status, reason) => hospitalsApi.patch(`/appointments/${id}/status`, { status, reason });
 export const rescheduleAppointment = (id, startAt)      => hospitalsApi.post(`/appointments/${id}/reschedule`, { startAt });
 export const getHospitalDashboard  = (params = {})      => hospitalsApi.get('/dashboard', { params });
+const multipart = (file, extra = {}) => {
+    const fd = new FormData(); fd.append('file', file);
+    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    return fd;
+};
+export const uploadHospitalMedia   = (id, file, type = 'cover') => hospitalsApi.post(`/${id}/media`, multipart(file, { type }), { headers: { 'Content-Type': 'multipart/form-data' } });
+export const uploadDoctorPhoto     = (doctorId, file)   => hospitalsApi.post(`/doctors/${doctorId}/photo`, multipart(file), { headers: { 'Content-Type': 'multipart/form-data' } });
+// Care journey: appointment confirmation / reminders / feedback (UTILITY templates)
+export const listCareTemplates     = (id)               => hospitalsApi.get(`/${id}/care-templates`);
+export const submitCareTemplates   = (id, data = {})    => hospitalsApi.post(`/${id}/care-templates`, data, { timeout: 120000 });
+export const listCareReminders     = (id, params = {})  => hospitalsApi.get(`/${id}/care-reminders`, { params });
+// Owner-built WhatsApp sequence (5-15 approved templates) for any business key (hosp_ / sp_)
+export const getEntitySequence     = (key)              => entitiesApi.get(`/${encodeURIComponent(key)}/sequence`);
+export const saveEntitySequence    = (key, steps)       => entitiesApi.put(`/${encodeURIComponent(key)}/sequence`, { steps });
+export const startEntitySequence   = (key)              => entitiesApi.post(`/${encodeURIComponent(key)}/sequence/start`);
+export const pauseEntitySequence   = (key)              => entitiesApi.post(`/${encodeURIComponent(key)}/sequence/pause`);
 export const getProjectDetails       = (hitProjectId)       => projectApi.get(`/${hitProjectId}`);
 export const getProjectSettings      = (hitProjectId)       => projectApi.get(`/${hitProjectId}/settings`);
 export const updateProjectSettings   = (hitProjectId, data) => projectApi.put(`/${hitProjectId}/settings`, data);
