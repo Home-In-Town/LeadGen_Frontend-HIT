@@ -18,6 +18,7 @@ import * as api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { BRAND_COLOR } from '../config/phase';
+import LeadNotesPanel from '../components/lead/LeadNotesPanel';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -140,6 +141,7 @@ export default function CRMPage() {
 
   // Modal
   const [deleteModal, setDeleteModal] = useState({ open: false, leadId: null, bulk: false });
+  const [notesLead, setNotesLead] = useState(null);   // lead whose notes modal is open
   const [statusModal, setStatusModal] = useState({ open: false, newStatus: '' });
   const [editModal, setEditModal] = useState({ open: false, lead: null });
   const [editForm, setEditForm] = useState({});
@@ -559,6 +561,14 @@ export default function CRMPage() {
                             <span className="material-symbols-outlined text-[18px]">visibility</span>
                           </button>
                           <button
+                            onClick={() => setNotesLead(lead)}
+                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 hover:text-emerald-600 transition-colors"
+                            title="Add note / call log"
+                            aria-label={`Notes for ${lead.first_name || 'lead'}`}
+                          >
+                            <span className="material-symbols-outlined text-[18px]">edit_note</span>
+                          </button>
+                          <button
                             onClick={() => openEditModal(lead)}
                             className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 hover:text-amber-600 transition-colors"
                             title="Edit"
@@ -647,6 +657,22 @@ export default function CRMPage() {
       </div>
 
       {/* Delete Confirmation Modal */}
+      {notesLead && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/50" onClick={() => setNotesLead(null)}>
+          <div role="dialog" aria-label="Lead notes" className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">{`${notesLead.first_name || ''} ${notesLead.last_name || ''}`.trim() || 'Lead'} : notes</h2>
+                <p className="text-xs text-slate-500">{notesLead.phone_number}</p>
+              </div>
+              <button type="button" aria-label="Close notes" onClick={() => setNotesLead(null)} className="text-slate-400 hover:text-slate-700">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <LeadNotesPanel leadId={notesLead.id} compact onSaved={() => fetchLeads()} />
+          </div>
+        </div>
+      )}
       <ConfirmModal
         open={deleteModal.open}
         title={deleteModal.bulk ? `Delete ${selectedIds.size} Leads?` : 'Delete Lead?'}

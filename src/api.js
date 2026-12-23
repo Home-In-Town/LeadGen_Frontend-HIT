@@ -31,6 +31,10 @@ const createApiInstance = (path) => {
 
 // Create instances for different modules
 const leadsApi = createApiInstance('/leads');
+// Team notes on a lead (manual calls / visits). Also used by the AI as context.
+export const listLeadNotes  = (leadId)         => leadsApi.get(`/${encodeURIComponent(leadId)}/notes`);
+export const addLeadNote    = (leadId, data)   => leadsApi.post(`/${encodeURIComponent(leadId)}/notes`, data);
+export const deleteLeadNote = (leadId, noteId) => leadsApi.delete(`/${encodeURIComponent(leadId)}/notes/${noteId}`);
 const voiceApi = createApiInstance('/voice');
 const automationApi = createApiInstance('/lead-automation');
 const googleApi = createApiInstance('/google');
