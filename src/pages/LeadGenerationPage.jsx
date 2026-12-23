@@ -22,6 +22,7 @@ import LinkActivitySection from '../components/lead/LinkActivitySection';
 import WebConversationSection from '../components/lead/WebConversationSection';
 import LeadCostBadge from '../components/costing/LeadCostBadge';
 import CallHistorySection from '../components/CallHistorySection';
+import LeadNotesPanel from '../components/lead/LeadNotesPanel';
 import { getChatMessages } from '../api';
 import { BRAND_COLOR } from '../config/phase';
 
@@ -42,6 +43,7 @@ const TABS = [
   { key: 'activity', label: 'Activity', icon: 'timeline' },
   { key: 'calls', label: 'Calls', icon: 'call' },
   { key: 'whatsapp', label: 'WhatsApp', icon: 'chat' },
+  { key: 'notes', label: 'Notes', icon: 'edit_note' },
 ];
 
 // ─── Confirm Modal ────────────────────────────────────────────────────────────
@@ -450,6 +452,13 @@ const LeadGenerationPage = () => {
             <VoiceCallSection leadData={leadData} isHighlighted={lastUpdateType === 'call'} onRefresh={refreshCallStatus} isRefreshing={isRefreshing} />
           </div>
           <CallHistorySection leadId={id} />
+        </div>
+      )}
+
+      {activeTab === 'notes' && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Team notes / manual call log</h3>
+          <LeadNotesPanel leadId={id} />
         </div>
       )}
 
