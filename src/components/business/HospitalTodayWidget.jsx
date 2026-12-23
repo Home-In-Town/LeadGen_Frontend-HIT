@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getHospitalDashboard } from '../../api';
+import { formatIst } from '../../utils/ist';
 
-const time = (d) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
+const time = (d) => formatIst(d, 'time');
 
 // Dashboard card: today's appointments + free slots per doctor. Renders nothing for owners without hospitals.
 export default function HospitalTodayWidget() {

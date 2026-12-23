@@ -23,7 +23,8 @@ export default function WAConnectionBanner() {
 
   useEffect(() => {
     const first = setTimeout(load, 0);
-    const t = setInterval(load, POLL_MS);
+    // Background tabs do not poll; the wa_connection socket event covers live changes.
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, POLL_MS);
     return () => { clearTimeout(first); clearInterval(t); };
   }, [load]);
 

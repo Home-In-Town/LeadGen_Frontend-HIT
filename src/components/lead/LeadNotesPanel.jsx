@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listLeadNotes, addLeadNote, deleteLeadNote } from '../../api';
 import { useNotifications } from '../../context/NotificationContext';
+import { formatIst } from '../../utils/ist';
 
-export const OUTCOMES = [
+const OUTCOMES = [
   ['', 'Select call result'],
   ['interested', 'Interested'],
   ['callback', 'Call back later'],
@@ -20,7 +21,7 @@ const STATUS_FOR = { interested: 'HOT', site_visit: 'HOT', converted: 'HOT', cal
 const STOP_FOR = new Set(['not_interested', 'wrong_number', 'converted']);
 const STATUS_TONE = { HOT: 'bg-red-100 text-red-700', WARM: 'bg-amber-100 text-amber-700', COLD: 'bg-blue-100 text-blue-700' };
 const input = 'w-full p-2.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl text-sm text-slate-900 dark:text-white';
-const fmt = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmt = (d) => formatIst(d, 'short');   // IST on every device
 
 /**
  * Team notes on a lead: log a manual call / visit (what was discussed, result, status,
