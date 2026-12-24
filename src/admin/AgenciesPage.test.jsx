@@ -5,6 +5,8 @@ vi.mock('./adminApi', () => ({
   listAgencies: vi.fn(), createAgency: vi.fn(), getAgency: vi.fn(), updateAgency: vi.fn(),
   listAgencyClients: vi.fn(), assignAgencyClient: vi.fn(), removeAgencyClient: vi.fn(), getAgencyUsage: vi.fn(),
   searchOwners: vi.fn(),
+  getAgencyWallet: vi.fn(), getAgencyLedger: vi.fn(), postAgencyFunds: vi.fn(), transferAgencyFunds: vi.fn(), listAgencyTransfers: vi.fn(),
+  listAgencyAdmins: vi.fn(), createAgencyAdmin: vi.fn(), resetAgencyAdminPin: vi.fn(), setAgencyAdminActive: vi.fn(),
 }));
 import * as admin from './adminApi';
 import AgenciesPage from './AgenciesPage';
@@ -33,6 +35,10 @@ beforeEach(() => {
   admin.listAgencies.mockImplementation(() => ok({ agencies: [agency()] }));
   admin.getAgency.mockImplementation(() => ok({ agency: agency() }));
   admin.listAgencyClients.mockImplementation(() => ok({ clients: [{ ownerId: 'o1', name: 'Patil Realty', email: 'p@x.in', phone: '9000000001', createdAt: null, lastLoginAt: null }] }));
+  admin.getAgencyWallet.mockImplementation(() => ok({ agencyId: 'ag1', balanceMicro: 0, heldMicro: 0, totals: {}, recentLedger: [], nextCursor: null }));
+  admin.getAgencyLedger.mockImplementation(() => ok({ items: [], nextCursor: null }));
+  admin.listAgencyTransfers.mockImplementation(() => ok({ items: [], nextCursor: null }));
+  admin.listAgencyAdmins.mockImplementation(() => ok({ admins: [] }));
   admin.getAgencyUsage.mockImplementation(() => ok({
     month: '2026-12', clientCount: 2,
     totals: { costMicro: 6 * M, chargeMicro: 9 * M, profitMicro: 3 * M, leads: 7 },

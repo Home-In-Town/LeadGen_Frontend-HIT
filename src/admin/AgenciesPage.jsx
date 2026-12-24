@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AgencyForm from './AgencyForm';
 import { createAgency, listAgencies } from './adminApi';
-import { btnPrimary, cardClass, errorMessage, inputClass } from './format';
+import { btnPrimary, cardClass, errorMessage, formatMicro, inputClass } from './format';
 
 // White-label agencies: list + create. Each agency runs the white-label frontend with its own branding;
 // its clients are normal customers (wallet, pricing, costing) tagged with the agency.
@@ -54,7 +54,7 @@ export default function AgenciesPage() {
         <div className={`${cardClass} overflow-x-auto`}>
           <table className="w-full text-sm text-left">
             <thead><tr className="text-xs text-slate-500">
-              <th className="py-1 pr-3">Agency</th><th className="pr-3">Key</th><th className="pr-3">App URL</th><th className="pr-3">Clients</th><th>Status</th>
+              <th className="py-1 pr-3">Agency</th><th className="pr-3">Key</th><th className="pr-3">App URL</th><th className="pr-3">Clients</th><th className="pr-3">Wallet balance</th><th>Status</th>
             </tr></thead>
             <tbody>
               {state.rows.map((a) => (
@@ -68,6 +68,7 @@ export default function AgenciesPage() {
                   <td className="pr-3 font-mono text-xs">{a.slug}</td>
                   <td className="pr-3">{a.appUrl ? <a className="underline" href={a.appUrl} target="_blank" rel="noreferrer">{a.appUrl}</a> : <span className="text-slate-400">not set</span>}</td>
                   <td className="pr-3">{a.clientCount}{a.limits?.maxClients ? ` / ${a.limits.maxClients}` : ''}</td>
+                  <td className="pr-3" data-testid="agency-balance">{a.balanceMicro == null ? <span className="text-slate-400">n/a</span> : formatMicro(a.balanceMicro)}</td>
                   <td><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{a.status === 'active' ? 'Active' : 'Suspended'}</span></td>
                 </tr>
               ))}

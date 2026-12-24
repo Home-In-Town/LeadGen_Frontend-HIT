@@ -63,3 +63,14 @@ export const listAgencyClients = (id, params) => client.get(`/agencies/${encodeU
 export const assignAgencyClient = (id, ownerId) => client.post(`/agencies/${encodeURIComponent(id)}/clients`, { ownerId });
 export const removeAgencyClient = (id, ownerId) => client.delete(`/agencies/${encodeURIComponent(id)}/clients/${encodeURIComponent(ownerId)}`);
 export const getAgencyUsage = (id, params) => client.get(`/agencies/${encodeURIComponent(id)}/usage`, { params });
+// ---- Agency wallet, transfers and agency admins ----
+const ag = (id) => `/agencies/${encodeURIComponent(id)}`;
+export const getAgencyWallet = (id) => client.get(`${ag(id)}/wallet`);
+export const getAgencyLedger = (id, params) => client.get(`${ag(id)}/wallet/ledger`, { params });
+export const postAgencyFunds = (id, body) => client.post(`${ag(id)}/wallet/funds`, body);
+export const transferAgencyFunds = (id, ownerId, body) => client.post(`${ag(id)}/clients/${encodeURIComponent(ownerId)}/transfer`, body);
+export const listAgencyTransfers = (id, params) => client.get(`${ag(id)}/transfers`, { params });
+export const listAgencyAdmins = (id) => client.get(`${ag(id)}/admins`);
+export const createAgencyAdmin = (id, body) => client.post(`${ag(id)}/admins`, body);
+export const resetAgencyAdminPin = (id, adminId, pin) => client.post(`${ag(id)}/admins/${encodeURIComponent(adminId)}/reset-pin`, { pin });
+export const setAgencyAdminActive = (id, adminId, isActive) => client.patch(`${ag(id)}/admins/${encodeURIComponent(adminId)}`, { isActive });

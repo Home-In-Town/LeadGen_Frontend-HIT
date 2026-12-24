@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AgencyForm from './AgencyForm';
 import OwnerPicker from './OwnerPicker';
+import AgencyAdminsCard from './AgencyAdminsCard';
+import TransferDialog from './TransferDialog';
+import { TransfersTable, WalletCard, WalletHistory } from './AgencyWallet';
 import {
   assignAgencyClient, getAgency, getAgencyUsage, listAgencyClients, removeAgencyClient, updateAgency,
 } from './adminApi';
@@ -92,19 +95,12 @@ function Usage({ agencyId }) {
   );
 }
 
-function Clients({ agency, onChanged }) {
-  const [state, setState] = useState({ loading: true, rows: [], error: '' });
+function Clients({ agency, state, onReload, onTransferDone }) {
   const [picked, setPicked] = useState(null);
   const [msg, setMsg] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    listAgencyClients(agency.id)
-      .then(({ data }) => { if (alive) setState({ loading: false, rows: data.clients || [], error: '' }); })
-      .catch((e) => { if (alive) setState({ loading: false, rows: [], error: errorMessage(e, 'Could not load clients') }); });
-    return () => { alive = false; };
-  }, [agency.id, reloadKey]);
-  const reload = () => { setReloadKey((k) => k + 1); onChanged(); };
+  const [notice, setNotice] = useState('');
+  const [transferring, setTransferring] = useState(null);
+  const reload = onReload;
 
   async function add() {
     if (!picked) return;
@@ -113,9 +109,14 @@ function Clients({ agency, onChanged }) {
     catch (e) { setMsg(errorMessage(e, 'Could not add the client')); }
   }
   async function remove(c) {
-    if (!window.confirm(`Move ${c.name || 'this client'} back to OneEmployee? They will then log in on oneemployee.in, not on ${agency.branding?.appName || agency.name}.`)) return;
+    if (!window.confirm(`Move ${c.name || 'this client'} back to OneEmployee? They will then log in on oneemployee.in, not on ${agency.branding?.appName || agency.name}. Any paid balance they have returns to the agency wallet.`)) return;
     setMsg('');
-    try { await removeAgencyClient(agency.id, c.ownerId); reload(); }
+    setNotice('');
+    try {
+      const { data } = await removeAgencyClient(agency.id, c.ownerId);
+      if (data?.returnedMicro > 0) setNotice(`${formatMicro(data.returnedMicro)} returned to the agency wallet`);
+      reload();
+    }
     catch (e) { setMsg(errorMessage(e, 'Could not remove the client')); }
   }
 
@@ -129,6 +130,7 @@ function Clients({ agency, onChanged }) {
         <button type="button" className={btnPrimary} disabled={!picked} onClick={add}>Add to agency</button>
       </div>
       {msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
@@ -140,13 +142,19 @@ function Clients({ agency, onChanged }) {
                 <td className="pr-3">{c.email}</td><td className="pr-3">{c.phone}</td>
                 <td className="pr-3">{c.createdAt ? formatDateTime(c.createdAt) : ''}</td>
                 <td className="pr-3">{c.lastLoginAt ? formatDateTime(c.lastLoginAt) : ''}</td>
-                <td><button type="button" className="text-xs font-semibold text-red-600 underline" onClick={() => remove(c)}>Remove</button></td>
+                <td className="whitespace-nowrap">
+                  <button type="button" className="mr-3 text-xs font-semibold underline" onClick={() => setTransferring(c)}>Transfer</button>
+                  <button type="button" className="text-xs font-semibold text-red-600 underline" onClick={() => remove(c)}>Remove</button>
+                </td>
               </tr>
             ))}
             {!state.loading && !state.rows.length && <tr><td colSpan={6} className="py-4 text-center text-slate-500">No clients yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      {transferring && (
+        <TransferDialog agencyId={agency.id} agencyName={agency.name} client={transferring} onClose={() => setTransferring(null)} onDone={onTransferDone} />
+      )}
     </section>
   );
 }
@@ -156,7 +164,9 @@ export default function AgencyDetailPage() {
   const [state, setState] = useState({ loading: true, agency: null, error: '' });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-
+  const [clients, setClients] = useState({ loading: true, rows: [], error: '' });
+  const [clientsKey, setClientsKey] = useState(0);
+  const [walletKey, setWalletKey] = useState(0);
   const load = useCallback(async () => {
     try {
       const { data } = await getAgency(agencyId);
@@ -166,6 +176,15 @@ export default function AgencyDetailPage() {
     }
   }, [agencyId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    listAgencyClients(agencyId)
+      .then(({ data }) => { if (alive) setClients({ loading: false, rows: data.clients || [], error: '' }); })
+      .catch((e) => { if (alive) setClients({ loading: false, rows: [], error: errorMessage(e, 'Could not load clients') }); });
+    return () => { alive = false; };
+  }, [agencyId, clientsKey]);
+  const refreshWallet = () => { setWalletKey((k) => k + 1); load(); };
+  const reloadClients = () => { setClientsKey((k) => k + 1); refreshWallet(); };
 
   const a = state.agency;
   if (state.loading) return <p className="text-sm text-slate-500">Loading...</p>;
@@ -231,7 +250,11 @@ export default function AgencyDetailPage() {
       )}
 
       <Usage agencyId={a.id} />
-      <Clients agency={a} onChanged={load} />
+      <WalletCard agency={a} reloadKey={walletKey} onChanged={refreshWallet} />
+      <Clients agency={a} state={clients} onReload={reloadClients} onTransferDone={refreshWallet} />
+      <WalletHistory agencyId={a.id} clients={clients.rows} reloadKey={walletKey} />
+      <TransfersTable agencyId={a.id} clients={clients.rows} reloadKey={walletKey} />
+      <AgencyAdminsCard agency={a} />
     </div>
   );
 }

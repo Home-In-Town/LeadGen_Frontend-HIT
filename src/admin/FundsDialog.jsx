@@ -3,7 +3,8 @@ import { postFunds } from './adminApi';
 import { afterBalance, btnGhost, btnPrimary, errorMessage, fieldErrors, formatMicro, inputClass, newRequestId, rupeesToMicro } from './format';
 // Add or reduce funds for one customer. Steps: form -> confirm (balance now / after) -> for a reduce that
 // would leave the balance below zero, a second explicit confirmation -> done (server's before/after).
-export default function FundsDialog({ ownerId, customerName, balanceMicro, direction, onClose, onDone }) {
+// Also used for the agency wallet: pass submit (body -> axios promise) and elowZeroText to override the customer defaults.
+export default function FundsDialog({ ownerId, customerName, balanceMicro, direction, onClose, onDone, submit, belowZeroText }) {
   const add = direction === 'add';
   const [requestId] = useState(newRequestId);
   const sending = useRef(false);
@@ -41,7 +42,7 @@ export default function FundsDialog({ ownerId, customerName, balanceMicro, direc
         ...(customerNote.trim() ? { customerNote: customerNote.trim() } : {}),
         ...(force ? { force: true } : {}),
       };
-      const { data } = await postFunds(ownerId, body);
+      const { data } = await (submit ? submit(body) : postFunds(ownerId, body));
       setResult(data);
       setStep('done');
       if (onDone) onDone(data);
@@ -99,7 +100,7 @@ export default function FundsDialog({ ownerId, customerName, balanceMicro, direc
         {step === 'below' && (
           <div className="space-y-3" data-testid="funds-below-zero">
             <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-red-800">
-              This takes the balance below zero. The customer will owe <b>{formatMicro(Math.abs(afterMicro ?? 0))}</b>, repaid from their next top-up, and cannot use paid services until then.
+              {belowZeroText ? belowZeroText(Math.abs(afterMicro ?? 0)) : <>This takes the balance below zero. The customer will owe <b>{formatMicro(Math.abs(afterMicro ?? 0))}</b>, repaid from their next top-up, and cannot use paid services until then.</>}
             </p>
             {formError && <p role="alert" className="text-red-600">{formError}</p>}
             <div className="flex gap-2">
