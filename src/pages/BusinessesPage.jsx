@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listProducts, listHospitals } from '../api';
 import BusinessTabs from '../components/BusinessTabs';
+import { SERVICE_CATEGORY_SET as AGENCY } from '../config/businessCategories';
 
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm';
-const AGENCY = new Set(['digital_marketing', 'consulting']);
 
 const COPY = {
   agency: { title: 'Agency / Services', sub: 'Your agency, its services and pricing. AI calls, WhatsApp replies and templates pitch these services.', add: 'Add agency', empty: 'No agency yet. Add your agency to start AI calls and WhatsApp automation for its leads.' },

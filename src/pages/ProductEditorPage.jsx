@@ -9,13 +9,13 @@ import BusinessTabs from '../components/BusinessTabs';
 import ServiceItemsEditor from '../components/business/ServiceItemsEditor';
 import EntityTemplatesPanel from '../components/business/EntityTemplatesPanel';
 import ImagePicker from '../components/business/ImagePicker';
+import { AGENCY_CATEGORIES, PRODUCT_CATEGORIES } from '../config/businessCategories';
 
 const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5 space-y-4';
 const label = 'block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1';
 const input = 'w-full p-2.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20';
 
-export const AGENCY_CATEGORIES = [['digital_marketing', 'Digital marketing agency'], ['consulting', 'Consulting']];
-export const PRODUCT_CATEGORIES = [['ecommerce', 'E-commerce product'], ['saas', 'Software / SaaS'], ['education', 'Education / courses'], ['financial_services', 'Financial services'], ['automotive', 'Automotive'], ['healthcare', 'Health product / wellness'], ['general_services', 'Other services']];
+export { AGENCY_CATEGORIES, PRODUCT_CATEGORIES };
 
 const EMPTY = {
   name: '', agencyName: '', category: '', description: '', location: '', website: '', phone: '', workingHours: '',
@@ -127,7 +127,10 @@ export default function ProductEditorPage() {
 
   if (loading) return <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
 
-  const cats = isAgency ? AGENCY_CATEGORIES : PRODUCT_CATEGORIES;
+  const baseCats = isAgency ? AGENCY_CATEGORIES : PRODUCT_CATEGORIES;
+  // A business opened from the other tab still shows its own category.
+  const cats = !form.category || baseCats.some(([v]) => v === form.category)
+    ? baseCats : [...baseCats, ...[...AGENCY_CATEGORIES, ...PRODUCT_CATEGORIES].filter(([v]) => v === form.category)];
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5 pb-28">
       <BusinessTabs active={type} />

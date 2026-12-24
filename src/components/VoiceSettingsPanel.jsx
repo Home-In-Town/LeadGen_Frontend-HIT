@@ -7,6 +7,7 @@ import {
   listVoiceDocuments,
   deleteVoiceDocument,
 } from '../api';
+import { SECTOR_GROUPS, SECTOR_VALUES } from '../config/businessCategories';
 
 // ── Voice options ─────────────────────────────────────────────────────────────
 const VOICE_OPTIONS = {
@@ -40,6 +41,8 @@ const LANGUAGE_OPTIONS = [
   { value: 'marathi',  label: 'Marathi (मराठी)' },
 ];
 
+
+// Labels for older saved sectors that are no longer offered (e.g. insurance).
 const SECTOR_OPTIONS = [
   { value: 'general',           label: 'General' },
   { value: 'real_estate',       label: 'Real Estate' },
@@ -482,7 +485,12 @@ const VoiceSettingsPanel = () => {
             }}
             aria-label="Business category"
             className={`${input} appearance-none cursor-pointer`}>
-            {SECTOR_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {sector && !SECTOR_VALUES.has(sector) && <option value={sector}>{(SECTOR_OPTIONS.find((o) => o.value === sector) || { label: sector }).label}</option>}
+            {SECTOR_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </optgroup>
+            ))}
           </select>
           <p className="mt-2 text-[10px] font-bold text-slate-400">Sets the default prompt and pitch goals. Agency, product and hospital leads always use their own business details.</p>
           {errors.sector && <p className="mt-1 text-[11px] font-bold text-red-500">{errors.sector}</p>}
