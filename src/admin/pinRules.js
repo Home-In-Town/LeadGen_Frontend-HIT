@@ -21,3 +21,10 @@ export function validateNewPin({ currentPin, newPin, confirmPin }) {
   if (!errors.newPin && newPin !== confirmPin) errors.confirmPin = 'PINs do not match';
   return errors;
 }
+// Temporary PIN a superadmin sets for an agency admin: exactly 6 digits, not all the same, not a sequence.
+export function validateTempPin(pin) {
+  if (!/^\d{6}$/.test(pin || '')) return 'PIN must be exactly 6 digits';
+  if (/^(\d)\1+$/.test(pin)) return 'Do not use the same digit repeated';
+  if (isSequential(pin)) return 'Do not use a sequence like 123456';
+  return '';
+}

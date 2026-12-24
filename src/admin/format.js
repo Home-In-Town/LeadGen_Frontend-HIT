@@ -159,3 +159,10 @@ export function ledgerChangeMicro(r) {
   if (r.type === 'usage_reversal') return r.amountMicro || 0;
   return 0;
 }
+// A pricing save can come back with a warning: an object { code, message } or just a code string.
+const WARNING_TEXT = { TELEPHONY_UNPRICED: 'Calls have no fixed price for this agency or by default, so calls are not being charged. Set a fixed call price.' };
+export function warningText(w) {
+  if (!w) return '';
+  if (typeof w === 'string') return WARNING_TEXT[w] || w;
+  return w.message || WARNING_TEXT[w.code] || w.code || '';
+}

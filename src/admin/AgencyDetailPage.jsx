@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AgencyForm from './AgencyForm';
 import OwnerPicker from './OwnerPicker';
+import AgencyAdminsCard from './AgencyAdminsCard';
+import AgencyPrices from './AgencyPrices';
+import TransferDialog from './TransferDialog';
+import { TransfersTable, WalletCard, WalletHistory } from './AgencyWallet';
 import {
   assignAgencyClient, getAgency, getAgencyUsage, listAgencyClients, removeAgencyClient, updateAgency,
 } from './adminApi';
@@ -18,6 +22,21 @@ function Stat({ label, value, testId, tone = '' }) {
   );
 }
 
+const lossTone = (m) => (m < 0 ? 'text-red-600' : '');
+function SplitHeads() {
+  return (<><th className="pr-3">Our cost</th><th className="pr-3">Charged to agency</th><th className="pr-3">Charged to clients</th><th className="pr-3">OneEmployee profit</th><th>Agency profit</th></>);
+}
+function SplitCells({ c }) {
+  return (
+    <>
+      <td className="pr-3">{formatMicro(c.costMicro)}</td>
+      <td className="pr-3">{formatMicro(c.agencyChargedMicro)}</td>
+      <td className="pr-3">{formatMicro(c.clientChargedMicro)}</td>
+      <td className={`pr-3 ${lossTone(c.oneEmployeeProfitMicro)}`}>{formatMicro(c.oneEmployeeProfitMicro)}</td>
+      <td className={lossTone(c.agencyProfitMicro)}>{formatMicro(c.agencyProfitMicro)}</td>
+    </>
+  );
+}
 function Usage({ agencyId }) {
   const months = monthOptions(13);
   const [month, setMonth] = useState(months[0]);
@@ -44,47 +63,47 @@ function Usage({ agencyId }) {
       {!loading && state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
       {d && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
             <Stat label="Our cost" value={formatMicro(d.totals.costMicro)} testId="usage-cost" />
-            <Stat label="Charged to clients" value={formatMicro(d.totals.chargeMicro)} testId="usage-charge" />
-            <Stat label="Profit" value={formatMicro(d.totals.profitMicro)} testId="usage-profit" tone={d.totals.profitMicro < 0 ? 'text-red-600' : ''} />
+            <Stat label="Charged to agency" value={formatMicro(d.totals.agencyChargedMicro)} testId="usage-agency-charge" />
+            <Stat label="Charged to clients" value={formatMicro(d.totals.clientChargedMicro)} testId="usage-client-charge" />
+            <Stat label="OneEmployee profit" value={formatMicro(d.totals.oneEmployeeProfitMicro)} testId="usage-oe-profit" tone={d.totals.oneEmployeeProfitMicro < 0 ? 'text-red-600' : ''} />
+            <Stat label="Agency profit" value={formatMicro(d.totals.agencyProfitMicro)} testId="usage-agency-profit" tone={d.totals.agencyProfitMicro < 0 ? 'text-red-600' : ''} />
             <Stat label="Leads created" value={d.totals.leads} testId="usage-leads" />
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3">
             <div className={`${cardClass} overflow-x-auto`}>
               <p className="mb-2 text-sm font-semibold">By service</p>
               <table className="w-full text-sm text-left">
-                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Service</th><th className="pr-3">Cost</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Service</th><SplitHeads /></tr></thead>
                 <tbody>
                   {d.byComponent.map((c) => (
                     <tr key={c.component} className="border-t border-slate-100">
                       <td className="py-1.5 pr-3">{COMPONENT_LABELS[c.component] || c.component}</td>
-                      <td className="pr-3">{formatMicro(c.costMicro)}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
-                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                      <SplitCells c={c} />
                     </tr>
                   ))}
-                  {!d.byComponent.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No usage this month.</td></tr>}
+                  {!d.byComponent.length && <tr><td colSpan={6} className="py-3 text-center text-slate-500">No usage this month.</td></tr>}
                 </tbody>
               </table>
             </div>
             <div className={`${cardClass} overflow-x-auto`}>
               <p className="mb-2 text-sm font-semibold">By client</p>
               <table className="w-full text-sm text-left">
-                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Client</th><th className="pr-3">Leads</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Client</th><th className="pr-3">Leads</th><SplitHeads /></tr></thead>
                 <tbody>
                   {d.byClient.map((c) => (
                     <tr key={c.ownerId} className="border-t border-slate-100">
                       <td className="py-1.5 pr-3"><Link className="underline" to={`/admin/customers/${encodeURIComponent(c.ownerId)}`}>{c.name || c.ownerId}</Link></td>
-                      <td className="pr-3">{c.leads}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
-                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                      <td className="pr-3">{c.leads}</td><SplitCells c={c} />
                     </tr>
                   ))}
-                  {!d.byClient.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No client activity this month.</td></tr>}
+                  {!d.byClient.length && <tr><td colSpan={7} className="py-3 text-center text-slate-500">No client activity this month.</td></tr>}
                 </tbody>
               </table>
             </div>
           </div>
-          <p className="text-xs text-slate-500">Charges come from each client's own wallet and prices (Customers and Pricing pages). This view adds them up per agency.</p>
+          <p className="text-xs text-slate-500">Charged to agency is what OneEmployee bills the agency. Charged to clients is what the agency's clients paid. Agency profit is the difference.</p>
         </>
       )}
       {loading && <p className="text-sm text-slate-500">Loading...</p>}
@@ -92,19 +111,12 @@ function Usage({ agencyId }) {
   );
 }
 
-function Clients({ agency, onChanged }) {
-  const [state, setState] = useState({ loading: true, rows: [], error: '' });
+function Clients({ agency, state, onReload, onTransferDone }) {
   const [picked, setPicked] = useState(null);
   const [msg, setMsg] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    listAgencyClients(agency.id)
-      .then(({ data }) => { if (alive) setState({ loading: false, rows: data.clients || [], error: '' }); })
-      .catch((e) => { if (alive) setState({ loading: false, rows: [], error: errorMessage(e, 'Could not load clients') }); });
-    return () => { alive = false; };
-  }, [agency.id, reloadKey]);
-  const reload = () => { setReloadKey((k) => k + 1); onChanged(); };
+  const [notice, setNotice] = useState('');
+  const [transferring, setTransferring] = useState(null);
+  const reload = onReload;
 
   async function add() {
     if (!picked) return;
@@ -113,9 +125,14 @@ function Clients({ agency, onChanged }) {
     catch (e) { setMsg(errorMessage(e, 'Could not add the client')); }
   }
   async function remove(c) {
-    if (!window.confirm(`Move ${c.name || 'this client'} back to OneEmployee? They will then log in on oneemployee.in, not on ${agency.branding?.appName || agency.name}.`)) return;
+    if (!window.confirm(`Move ${c.name || 'this client'} back to OneEmployee? They will then log in on oneemployee.in, not on ${agency.branding?.appName || agency.name}. Any paid balance they have returns to the agency wallet.`)) return;
     setMsg('');
-    try { await removeAgencyClient(agency.id, c.ownerId); reload(); }
+    setNotice('');
+    try {
+      const { data } = await removeAgencyClient(agency.id, c.ownerId);
+      if (data?.returnedMicro > 0) setNotice(`${formatMicro(data.returnedMicro)} returned to the agency wallet`);
+      reload();
+    }
     catch (e) { setMsg(errorMessage(e, 'Could not remove the client')); }
   }
 
@@ -129,6 +146,7 @@ function Clients({ agency, onChanged }) {
         <button type="button" className={btnPrimary} disabled={!picked} onClick={add}>Add to agency</button>
       </div>
       {msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
@@ -140,13 +158,19 @@ function Clients({ agency, onChanged }) {
                 <td className="pr-3">{c.email}</td><td className="pr-3">{c.phone}</td>
                 <td className="pr-3">{c.createdAt ? formatDateTime(c.createdAt) : ''}</td>
                 <td className="pr-3">{c.lastLoginAt ? formatDateTime(c.lastLoginAt) : ''}</td>
-                <td><button type="button" className="text-xs font-semibold text-red-600 underline" onClick={() => remove(c)}>Remove</button></td>
+                <td className="whitespace-nowrap">
+                  <button type="button" className="mr-3 text-xs font-semibold underline" onClick={() => setTransferring(c)}>Transfer</button>
+                  <button type="button" className="text-xs font-semibold text-red-600 underline" onClick={() => remove(c)}>Remove</button>
+                </td>
               </tr>
             ))}
             {!state.loading && !state.rows.length && <tr><td colSpan={6} className="py-4 text-center text-slate-500">No clients yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      {transferring && (
+        <TransferDialog agencyId={agency.id} agencyName={agency.name} client={transferring} onClose={() => setTransferring(null)} onDone={onTransferDone} />
+      )}
     </section>
   );
 }
@@ -156,7 +180,9 @@ export default function AgencyDetailPage() {
   const [state, setState] = useState({ loading: true, agency: null, error: '' });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-
+  const [clients, setClients] = useState({ loading: true, rows: [], error: '' });
+  const [clientsKey, setClientsKey] = useState(0);
+  const [walletKey, setWalletKey] = useState(0);
   const load = useCallback(async () => {
     try {
       const { data } = await getAgency(agencyId);
@@ -166,6 +192,15 @@ export default function AgencyDetailPage() {
     }
   }, [agencyId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    listAgencyClients(agencyId)
+      .then(({ data }) => { if (alive) setClients({ loading: false, rows: data.clients || [], error: '' }); })
+      .catch((e) => { if (alive) setClients({ loading: false, rows: [], error: errorMessage(e, 'Could not load clients') }); });
+    return () => { alive = false; };
+  }, [agencyId, clientsKey]);
+  const refreshWallet = () => { setWalletKey((k) => k + 1); load(); };
+  const reloadClients = () => { setClientsKey((k) => k + 1); refreshWallet(); };
 
   const a = state.agency;
   if (state.loading) return <p className="text-sm text-slate-500">Loading...</p>;
@@ -230,8 +265,13 @@ export default function AgencyDetailPage() {
         </div>
       )}
 
+      <AgencyPrices agency={a} />
       <Usage agencyId={a.id} />
-      <Clients agency={a} onChanged={load} />
+      <WalletCard agency={a} reloadKey={walletKey} onChanged={refreshWallet} />
+      <Clients agency={a} state={clients} onReload={reloadClients} onTransferDone={refreshWallet} />
+      <WalletHistory agencyId={a.id} clients={clients.rows} reloadKey={walletKey} />
+      <TransfersTable agencyId={a.id} clients={clients.rows} reloadKey={walletKey} />
+      <AgencyAdminsCard agency={a} />
     </div>
   );
 }
