@@ -7,12 +7,13 @@ const asText = (v) => (v == null ? '' : String(v));
 // Single-number rate editor for one service. scope 'global' edits the default rate, scope 'owner' sets a
 // price for one customer. Always applies from now; the "Advanced" toggle opens the full rule form
 // (percent over cost, a later start time) instead of making the simple path carry those options.
-export default function RateEditor({ scope, ownerId, row, onClose, onSaved }) {
+// scope 'agency' sets what OneEmployee charges one agency; the caller passes submit (bound to that agency).
+export default function RateEditor({ scope, ownerId, row, onClose, onSaved, submit: submitFn }) {
   const isLlm = row.component === 'llm';
-  const start = scope === 'owner' ? row.customerRate : row.defaultRate;
+  const start = scope === 'owner' ? row.customerRate : scope === 'agency' ? row.agencyRate : row.defaultRate;
   const [value, setValue] = useState(isLlm ? asText(start?.in) : asText(start));
   const [valueOut, setValueOut] = useState(isLlm ? asText(start?.out) : '');
-  const [note, setNote] = useState(scope === 'owner' ? 'Custom price for this customer' : 'Default rate change');
+  const [note, setNote] = useState(scope === 'owner' ? 'Custom price for this customer' : scope === 'agency' ? 'Custom price for this agency' : 'Default rate change');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export default function RateEditor({ scope, ownerId, row, onClose, onSaved }) {
     setBusy(true);
     setFormError('');
     try {
-      const { data } = await saveRule(body);
+      const { data } = await (submitFn || saveRule)(body);
       setDone(data);
       if (onSaved) onSaved(data);
     } catch (err) {
@@ -40,12 +41,12 @@ export default function RateEditor({ scope, ownerId, row, onClose, onSaved }) {
     if (body) send(body);
   };
   const reset = () => {
-    const { body, errors: errs } = buildResetBody({ ownerId, component: row.component, subKey: row.subKey, note: 'Reset to default rate' });
+    const { body, errors: errs } = buildResetBody({ scope: scope === 'agency' ? 'agency' : 'owner', ownerId, component: row.component, subKey: row.subKey, note: 'Reset to default rate' });
     setErrors(errs);
     if (body) send(body);
   };
   if (advanced) {
-    return <RuleForm scope={scope} ownerId={ownerId} row={row} onClose={onClose} onSaved={onSaved} />;
+    return <RuleForm scope={scope} ownerId={ownerId} row={row} onClose={onClose} onSaved={onSaved} submit={submitFn} />;
   }
   const err = (k) => (errors[k] ? <span role="alert" className="block text-xs text-red-600">{errors[k]}</span> : null);
   if (done) {
@@ -69,7 +70,7 @@ export default function RateEditor({ scope, ownerId, row, onClose, onSaved }) {
             </label>
           </>
         ) : (
-          <label>{scope === 'owner' ? 'Rate for this customer' : 'Default rate'} (Rs {unit})
+          <label>{scope === 'owner' ? 'Rate for this customer' : scope === 'agency' ? 'Price for this agency' : 'Default rate'} (Rs {unit})
             <input aria-label="Rate" className={`${inputClass} block mt-1 w-36`} value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" />{err('value')}
           </label>
         )}
@@ -83,7 +84,7 @@ export default function RateEditor({ scope, ownerId, row, onClose, onSaved }) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy} className={btnPrimary}>{busy ? 'Saving...' : 'Save rate'}</button>
         <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-        {scope === 'owner' && row.source === 'custom' && (
+        {((scope === 'owner' && row.source === 'custom') || (scope === 'agency' && row.source === 'agency')) && (
           <button type="button" disabled={busy} className={btnGhost} onClick={reset}>Reset to default</button>
         )}
         <button type="button" className="ml-auto text-xs font-semibold text-slate-500 underline" onClick={() => setAdvanced(true)}>Advanced</button>

@@ -12,7 +12,8 @@ function ledgerLabel(r, clients) {
     case 'reduction': return 'Funds reduced';
     case 'transfer_out': return `Sent to client${clientName(clients, owner) ? ` ${clientName(clients, owner)}` : ''}`;
     case 'transfer_return_in': return `Returned from client${clientName(clients, owner) ? ` ${clientName(clients, owner)}` : ''}`;
-    case 'agency_margin': return 'Margin';
+    case 'agency_margin': return 'Margin earned';
+    case 'agency_margin_reversal': return 'Margin reversed';
     default: return r.type;
   }
 }
@@ -63,8 +64,9 @@ export function WalletHistory({ agencyId, clients, reloadKey }) {
           <tbody>
             {state.items.map((r) => {
               const change = ledgerChangeMicro(r);
-              // Margin is informational: it does not move the wallet balance, so show the amount without a sign.
-              const changeText = !change && r.type === 'agency_margin' ? formatMicro(r.amountMicro || 0) : signed(change);
+              // Margin rows are informational (they do not move the wallet balance): show the amount, negative for a reversal.
+              const changeText = change || (r.type !== 'agency_margin' && r.type !== 'agency_margin_reversal') ? signed(change)
+                : formatMicro(r.type === 'agency_margin_reversal' ? -(r.amountMicro || 0) : (r.amountMicro || 0));
               return (
                 <tr key={r.id} className="border-t border-slate-100 align-top" data-testid="agency-ledger-row">
                   <td className="py-1.5 pr-3 whitespace-nowrap">{formatDateTime(r.ts)}</td>

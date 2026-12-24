@@ -10,7 +10,7 @@ export function RuleHistory({ rows }) {
           {rows.map((h) => (
             <tr key={h.ruleId} className="border-t border-slate-100 align-top">
               <td className="py-1 pr-2">{h.component}{h.subKey ? ` / ${h.subKey}` : ''}</td>
-              <td className="pr-2">{h.scope === 'owner' ? (h.ownerLabel || 'owner') : 'global'}</td>
+              <td className="pr-2">{h.scope === 'owner' ? (h.ownerLabel || 'owner') : h.scope === 'agency' ? 'agency' : 'global'}</td>
               <td className="pr-2">{describeRule(h)}</td>
               <td className="pr-2">{formatDateTime(h.effectiveFrom)}</td>
               <td className="pr-2">{h.createdBy}<span className="block text-slate-400">{formatDateTime(h.createdAt)}</span></td>

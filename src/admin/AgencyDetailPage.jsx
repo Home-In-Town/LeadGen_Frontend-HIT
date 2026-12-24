@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import AgencyForm from './AgencyForm';
 import OwnerPicker from './OwnerPicker';
 import AgencyAdminsCard from './AgencyAdminsCard';
+import AgencyPrices from './AgencyPrices';
 import TransferDialog from './TransferDialog';
 import { TransfersTable, WalletCard, WalletHistory } from './AgencyWallet';
 import {
@@ -21,6 +22,21 @@ function Stat({ label, value, testId, tone = '' }) {
   );
 }
 
+const lossTone = (m) => (m < 0 ? 'text-red-600' : '');
+function SplitHeads() {
+  return (<><th className="pr-3">Our cost</th><th className="pr-3">Charged to agency</th><th className="pr-3">Charged to clients</th><th className="pr-3">OneEmployee profit</th><th>Agency profit</th></>);
+}
+function SplitCells({ c }) {
+  return (
+    <>
+      <td className="pr-3">{formatMicro(c.costMicro)}</td>
+      <td className="pr-3">{formatMicro(c.agencyChargedMicro)}</td>
+      <td className="pr-3">{formatMicro(c.clientChargedMicro)}</td>
+      <td className={`pr-3 ${lossTone(c.oneEmployeeProfitMicro)}`}>{formatMicro(c.oneEmployeeProfitMicro)}</td>
+      <td className={lossTone(c.agencyProfitMicro)}>{formatMicro(c.agencyProfitMicro)}</td>
+    </>
+  );
+}
 function Usage({ agencyId }) {
   const months = monthOptions(13);
   const [month, setMonth] = useState(months[0]);
@@ -47,47 +63,47 @@ function Usage({ agencyId }) {
       {!loading && state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
       {d && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
             <Stat label="Our cost" value={formatMicro(d.totals.costMicro)} testId="usage-cost" />
-            <Stat label="Charged to clients" value={formatMicro(d.totals.chargeMicro)} testId="usage-charge" />
-            <Stat label="Profit" value={formatMicro(d.totals.profitMicro)} testId="usage-profit" tone={d.totals.profitMicro < 0 ? 'text-red-600' : ''} />
+            <Stat label="Charged to agency" value={formatMicro(d.totals.agencyChargedMicro)} testId="usage-agency-charge" />
+            <Stat label="Charged to clients" value={formatMicro(d.totals.clientChargedMicro)} testId="usage-client-charge" />
+            <Stat label="OneEmployee profit" value={formatMicro(d.totals.oneEmployeeProfitMicro)} testId="usage-oe-profit" tone={d.totals.oneEmployeeProfitMicro < 0 ? 'text-red-600' : ''} />
+            <Stat label="Agency profit" value={formatMicro(d.totals.agencyProfitMicro)} testId="usage-agency-profit" tone={d.totals.agencyProfitMicro < 0 ? 'text-red-600' : ''} />
             <Stat label="Leads created" value={d.totals.leads} testId="usage-leads" />
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3">
             <div className={`${cardClass} overflow-x-auto`}>
               <p className="mb-2 text-sm font-semibold">By service</p>
               <table className="w-full text-sm text-left">
-                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Service</th><th className="pr-3">Cost</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Service</th><SplitHeads /></tr></thead>
                 <tbody>
                   {d.byComponent.map((c) => (
                     <tr key={c.component} className="border-t border-slate-100">
                       <td className="py-1.5 pr-3">{COMPONENT_LABELS[c.component] || c.component}</td>
-                      <td className="pr-3">{formatMicro(c.costMicro)}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
-                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                      <SplitCells c={c} />
                     </tr>
                   ))}
-                  {!d.byComponent.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No usage this month.</td></tr>}
+                  {!d.byComponent.length && <tr><td colSpan={6} className="py-3 text-center text-slate-500">No usage this month.</td></tr>}
                 </tbody>
               </table>
             </div>
             <div className={`${cardClass} overflow-x-auto`}>
               <p className="mb-2 text-sm font-semibold">By client</p>
               <table className="w-full text-sm text-left">
-                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Client</th><th className="pr-3">Leads</th><th className="pr-3">Charged</th><th>Profit</th></tr></thead>
+                <thead><tr className="text-xs text-slate-500"><th className="py-1 pr-3">Client</th><th className="pr-3">Leads</th><SplitHeads /></tr></thead>
                 <tbody>
                   {d.byClient.map((c) => (
                     <tr key={c.ownerId} className="border-t border-slate-100">
                       <td className="py-1.5 pr-3"><Link className="underline" to={`/admin/customers/${encodeURIComponent(c.ownerId)}`}>{c.name || c.ownerId}</Link></td>
-                      <td className="pr-3">{c.leads}</td><td className="pr-3">{formatMicro(c.chargeMicro)}</td>
-                      <td className={c.profitMicro < 0 ? 'text-red-600' : ''}>{formatMicro(c.profitMicro)}</td>
+                      <td className="pr-3">{c.leads}</td><SplitCells c={c} />
                     </tr>
                   ))}
-                  {!d.byClient.length && <tr><td colSpan={4} className="py-3 text-center text-slate-500">No client activity this month.</td></tr>}
+                  {!d.byClient.length && <tr><td colSpan={7} className="py-3 text-center text-slate-500">No client activity this month.</td></tr>}
                 </tbody>
               </table>
             </div>
           </div>
-          <p className="text-xs text-slate-500">Charges come from each client's own wallet and prices (Customers and Pricing pages). This view adds them up per agency.</p>
+          <p className="text-xs text-slate-500">Charged to agency is what OneEmployee bills the agency. Charged to clients is what the agency's clients paid. Agency profit is the difference.</p>
         </>
       )}
       {loading && <p className="text-sm text-slate-500">Loading...</p>}
@@ -249,6 +265,7 @@ export default function AgencyDetailPage() {
         </div>
       )}
 
+      <AgencyPrices agency={a} />
       <Usage agencyId={a.id} />
       <WalletCard agency={a} reloadKey={walletKey} onChanged={refreshWallet} />
       <Clients agency={a} state={clients} onReload={reloadClients} onTransferDone={refreshWallet} />

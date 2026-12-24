@@ -4,7 +4,8 @@ import { buildRuleBody, minLocalIst } from './ruleBody';
 import { btnGhost, btnPrimary, errorMessage, fieldErrors, formatDateTime, inputClass } from './format';
 
 // Edit drawer shared by the global Pricing page and the per-owner overrides page.
-export default function RuleForm({ scope, ownerId, row, onClose, onSaved }) {
+// submit replaces the default global/owner save (the agency page passes one bound to its agency endpoint).
+export default function RuleForm({ scope, ownerId, row, onClose, onSaved, submit: submitFn }) {
   const isLlm = row.component === 'llm';
   const [mode, setMode] = useState('percent');
   const [value, setValue] = useState('');
@@ -25,7 +26,7 @@ export default function RuleForm({ scope, ownerId, row, onClose, onSaved }) {
     if (!body) return;
     setBusy(true);
     try {
-      const { data } = await saveRule(body);
+      const { data } = await (submitFn || saveRule)(body);
       setResult(data);
       onSaved && onSaved(data);
     } catch (err) {
@@ -41,10 +42,11 @@ export default function RuleForm({ scope, ownerId, row, onClose, onSaved }) {
   return (
     <div className="rounded-xl border border-slate-300 bg-slate-50 p-4 mt-3" role="dialog" aria-label={`Edit rule for ${row.label}`}>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="font-bold text-sm">Set sell rule: {row.label}{scope === 'owner' ? ' (this owner only)' : ''}</h3>
+        <h3 className="font-bold text-sm">Set sell rule: {row.label}{scope === 'owner' ? ' (this owner only)' : scope === 'agency' ? ' (this agency only)' : ''}</h3>
         <button type="button" onClick={onClose} className="text-xs font-bold text-slate-500">Close</button>
       </div>
       {scope === 'owner' && <p className="text-xs text-slate-500 mb-2">Overrides the global rule for this owner only</p>}
+      {scope === 'agency' && <p className="text-xs text-slate-500 mb-2">Sets what OneEmployee charges this agency. Percent is over our cost.</p>}
       {row.component === 'infra' && <p className="text-xs text-amber-700 mb-2">Platform usage is computed at read time, so a new rule applies from the next IST midnight.</p>}
 
       {result ? (

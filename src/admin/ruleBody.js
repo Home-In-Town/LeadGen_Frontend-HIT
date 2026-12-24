@@ -17,6 +17,7 @@ export function minLocalIst(nowMs = Date.now()) {
   return new Date(up + 5.5 * 3600 * 1000).toISOString().slice(0, 16);
 }
 
+// scope 'agency' needs no id in the body (the agency is in the URL).
 // input: {scope, ownerId, component, subKey, mode:'fixed'|'percent', value, valueOut, when:'now'|'later', local, note}
 // returns {body, errors}. `body` is null when there are errors.
 export function buildRuleBody(input, nowMs = Date.now()) {
@@ -68,11 +69,13 @@ export function buildRuleBody(input, nowMs = Date.now()) {
 }
 // "Reset to default" for one customer and one service (decision O7): an `inherit` rule carries no rate.
 // It ends the custom price from now on; usage already recorded keeps the price it was charged at.
-export function buildResetBody({ ownerId, component, subKey = '', note }) {
+export function buildResetBody({ scope = 'owner', ownerId, component, subKey = '', note }) {
   const text = (note || '').trim();
   const errors = {};
-  if (!ownerId) errors.ownerId = 'Pick a customer';
+  if (scope === 'owner' && !ownerId) errors.ownerId = 'Pick a customer';
   if (text.length < 3 || text.length > 500) errors.note = 'Note must be 3 to 500 characters';
   if (Object.keys(errors).length) return { body: null, errors };
-  return { body: { scope: 'owner', ownerId, component, subKey, mode: 'inherit', note: text }, errors };
+  // For scope 'agency' the server takes the agency from the URL and ignores scope/ownerId in the body.
+  const body = scope === 'owner' ? { scope, ownerId, component, subKey, mode: 'inherit', note: text } : { scope, component, subKey, mode: 'inherit', note: text };
+  return { body, errors };
 }

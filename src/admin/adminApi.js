@@ -73,4 +73,6 @@ export const listAgencyTransfers = (id, params) => client.get(`${ag(id)}/transfe
 export const listAgencyAdmins = (id) => client.get(`${ag(id)}/admins`);
 export const createAgencyAdmin = (id, body) => client.post(`${ag(id)}/admins`, body);
 export const resetAgencyAdminPin = (id, adminId, pin) => client.post(`${ag(id)}/admins/${encodeURIComponent(adminId)}/reset-pin`, { pin });
+export const getAgencyPricing = (id) => client.get(`${ag(id)}/pricing`);
+export const saveAgencyRule = (id, body) => client.post(`${ag(id)}/pricing/rules`, body);
 export const setAgencyAdminActive = (id, adminId, isActive) => client.patch(`${ag(id)}/admins/${encodeURIComponent(adminId)}`, { isActive });

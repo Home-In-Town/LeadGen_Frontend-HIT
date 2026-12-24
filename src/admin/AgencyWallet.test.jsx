@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 vi.mock('./adminApi', () => ({
   listAgencies: vi.fn(), createAgency: vi.fn(), getAgency: vi.fn(), updateAgency: vi.fn(),
-  listAgencyClients: vi.fn(), assignAgencyClient: vi.fn(), removeAgencyClient: vi.fn(), getAgencyUsage: vi.fn(),
+  listAgencyClients: vi.fn(), assignAgencyClient: vi.fn(), removeAgencyClient: vi.fn(), getAgencyUsage: vi.fn(), getAgencyPricing: vi.fn(), saveAgencyRule: vi.fn(),
   searchOwners: vi.fn(),
   getAgencyWallet: vi.fn(), getAgencyLedger: vi.fn(), postAgencyFunds: vi.fn(), transferAgencyFunds: vi.fn(), listAgencyTransfers: vi.fn(),
   listAgencyAdmins: vi.fn(), createAgencyAdmin: vi.fn(), resetAgencyAdminPin: vi.fn(), setAgencyAdminActive: vi.fn(),
@@ -46,6 +46,7 @@ beforeEach(() => {
   admin.listAgencyClients.mockImplementation(() => ok({ clients: [{ ownerId: 'o1', name: 'Patil Realty', email: 'p@x.in', phone: '9000000001', createdAt: null, lastLoginAt: null }] }));
   admin.getAgencyUsage.mockImplementation(() => ok({ month: '2026-01', clientCount: 1, totals: { costMicro: 0, chargeMicro: 0, profitMicro: 0, leads: 0 }, byComponent: [], byClient: [] }));
   admin.getAgencyWallet.mockImplementation(() => ok(wallet()));
+  admin.getAgencyPricing.mockImplementation(() => ok({ agency: { id: 'ag1', name: 'x', slug: 'x' }, rows: [], history: [] }));
   admin.getAgencyLedger.mockImplementation(() => ok({ items: [], nextCursor: null }));
   admin.listAgencyTransfers.mockImplementation(() => ok({ items: [], nextCursor: null }));
   admin.listAgencyAdmins.mockImplementation(() => ok({ admins: [] }));
