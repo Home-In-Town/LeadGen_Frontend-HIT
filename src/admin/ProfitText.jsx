@@ -11,15 +11,3 @@ export function ProfitText({ value, className = '' }) {
     </span>
   );
 }
-
-export function ProfitUnit({ value }) {
-  if (value != null && typeof value === 'object') {
-    return (
-      <span>
-        in <ProfitText value={value.in} /> / out <ProfitText value={value.out} />
-      </span>
-    );
-  }
-  return <ProfitText value={value} />;
-}
-

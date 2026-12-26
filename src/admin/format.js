@@ -34,27 +34,24 @@ export function formatDateTime(iso) {
   return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST';
 }
 
-// A per-unit amount is a number, or {in, out} for LLM tokens (per 1M tokens).
-export function unitText(v) {
-  if (v == null) return 'n/a';
-  if (typeof v === 'object') return `in ${v.in == null ? 'n/a' : formatInr(v.in)} / out ${v.out == null ? 'n/a' : formatInr(v.out)}`;
-  return formatInr(v);
-}
-
-// Profit per unit can be {in, out}; negative if either side is negative.
-export function profitUnitNegative(v) {
-  if (v == null) return false;
-  if (typeof v === 'object') return (v.in ?? 0) < 0 || (v.out ?? 0) < 0;
-  return v < 0;
-}
-
+// Plain names for the six price-list services, for places that only know component and subKey (rule history).
+export const SERVICE_LABELS = {
+  'call:google': 'AI call - Google voice',
+  'call:sarvam': 'AI call - Sarvam voice',
+  'call:elevenlabs': 'AI call - ElevenLabs voice',
+  'wa_template:': 'WhatsApp template message',
+  'wa_auto_reply:': 'WhatsApp AI auto-reply',
+  'number_rent:': 'AI calling number',
+};
+// One price-list row: component + subKey (the same key the backend uses).
+export const rowKey = (r) => `${r.component}:${r.subKey || ''}`;
+export const serviceLabel = (component, subKey = '') => SERVICE_LABELS[`${component}:${subKey || ''}`] || `${component}${subKey ? ` / ${subKey}` : ''}`;
 export function describeRule(r) {
-  if (!r) return 'No rule (customer pays base)';
-  if (r.mode === 'inherit') return 'Back to the default rate';
-  if (r.mode === 'percent') return `${(r.percentBp / 100).toFixed(2)}% on base`;
+  if (!r) return 'No rule (customer pays the default)';
+  if (r.mode === 'inherit') return 'Back to the default price';
+  if (r.mode === 'percent') return `${(r.percentBp / 100).toFixed(2)}% over our cost`;
   const f = r.fixed || {};
-  if (f.perMTokInInr !== undefined) return `in ${formatInr(f.perMTokInInr)} / out ${formatInr(f.perMTokOutInr)} per 1M tokens`;
-  return `${formatInr(f.perUnitInr)} per unit`;
+  return f.period ? `${formatInr(f.perUnitInr)} per ${f.period}` : `${formatInr(f.perUnitInr)} per unit`;
 }
 
 export const KIND_LABELS = {
