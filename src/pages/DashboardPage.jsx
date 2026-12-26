@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../context/NotificationContext';
 import { syncIntegrationStatus, getMeetings } from '../api';
 import HospitalTodayWidget from '../components/business/HospitalTodayWidget';
+import LowBalanceBanner from '../components/costing/LowBalanceBanner';
 
 /* -- stat card definitions -- */
 const STATS = [
@@ -202,6 +203,8 @@ const DashboardPage = () => {
   return (
     <div className="animate-fade-in pb-28 sm:pb-8" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
 
+      {/* -- LOW / EMPTY WALLET WARNING (hidden when OK or unreadable) -- */}
+      <LowBalanceBanner />
       {/* -- WELCOME BANNER -------------------------------- */}
       <div className="rounded-[20px] p-6 mb-6 relative overflow-hidden"
         style={{ background: dark ? '#1A1D21' : '#0654D4' }}>

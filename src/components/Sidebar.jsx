@@ -41,6 +41,7 @@ const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
       label: 'DASHBOARD',
       items: [
         { name: 'Dashboard', path: '/dashboard', icon: 'grid_view' },
+        { name: 'Wallet', path: '/wallet', icon: 'account_balance_wallet' },
       ],
     },
     {

@@ -1,138 +1,164 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getCostWallet, getCostWalletLedger } from '../../api';
-import { CREDIT_LIMIT_MESSAGE } from '../../utils/creditMessage';
 import { formatDayLabel, formatInr, microToInr } from './costFormat';
+import { describeLedgerItem, walletStatus } from './walletStatus';
+import SupportLine from './SupportLine';
+import PricesCard from './PricesCard';
+
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm';
 const subCard = 'rounded-xl border border-slate-200 dark:border-white/10 p-4';
-const WA_LABELS = {
-  marketing: 'Marketing template',
-  utility: 'Utility template',
-  authentication: 'Authentication template',
-  authentication_intl: 'Authentication template (international)',
-  service: 'Service message',
-};
+const label = 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300';
+const big = 'text-2xl font-black text-slate-900 dark:text-white';
+const note = 'text-xs text-slate-700 dark:text-slate-300';
+
 const money = (micro) => formatInr(microToInr(micro));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const resetText = (iso) => {
   const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso || '');
   return m ? `resets ${Number(m[2])} ${MONTHS[Number(m[1]) - 1]}` : '';
 };
-// What the owner may see when the wallet says "low": one banner, wording depends on whether limits are enforced.
-function Banner({ wallet }) {
-  if (wallet.state === 'limit_reached') {
-    return <p role="alert" data-testid="banner-limit" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:bg-red-500/10 dark:text-red-300">{CREDIT_LIMIT_MESSAGE}</p>;
-  }
-  if (wallet.state === 'low') {
-    const text = wallet.mode === 'on'
-      ? `Running low: ${money(wallet.spendableMicro)} left. Contact admin to add funds before it runs out.`
-      : 'You are close to your limit. Funds will be required soon.';
-    return <p role="status" data-testid="banner-low" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">{text}</p>;
-  }
-  return null;
-}
-function ServicesTable({ services }) {
-  const calls = services.find((s) => s.key === 'calls');
-  const wa = services.find((s) => s.key === 'whatsapp');
-  const ai = services.find((s) => s.key === 'ai');
-  const other = services.find((s) => s.key === 'other');
+
+const STATUS_VIEW = {
+  ok: { text: 'OK', cls: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' },
+  low: { text: 'Low', cls: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' },
+  empty: { text: 'Empty', cls: 'bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200' },
+};
+
+// Available (paid) balance, free demo credit that resets monthly, and the status from the backend's own signal.
+export function BalanceCard({ wallet }) {
+  const status = walletStatus(wallet);
+  const view = STATUS_VIEW[status];
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left" data-testid="services-table">
-        <thead><tr className="text-[11px] uppercase tracking-wider text-slate-400"><th className="py-1 pr-3">Service</th><th className="pr-3">Your rate</th><th className="pr-3">Used</th><th className="text-right">Cost</th></tr></thead>
-        <tbody>
-          {calls && (
-            <tr className="border-t border-slate-100 dark:border-white/5" data-testid="svc-calls">
-              <td className="py-1.5 pr-3 font-semibold">{calls.label}</td><td className="pr-3">{calls.rateLabel}</td><td className="pr-3">{calls.minutes} min</td><td className="text-right">{money(calls.chargedMicro)}</td>
-            </tr>
-          )}
-          {wa && (wa.templates || []).map((t) => (
-            <tr key={t.category} className="border-t border-slate-100 dark:border-white/5" data-testid={`svc-wa-${t.category}`}>
-              <td className="py-1.5 pr-3">WhatsApp: {WA_LABELS[t.category] || t.category}</td><td className="pr-3">{t.rateLabel}</td><td className="pr-3">{t.count} sent</td><td className="text-right">{money(t.chargedMicro)}</td>
-            </tr>
-          ))}
-          {ai && <tr className="border-t border-slate-100 dark:border-white/5" data-testid="svc-ai"><td className="py-1.5 pr-3 font-semibold">{ai.label}</td><td className="pr-3">Included in usage</td><td className="pr-3" /><td className="text-right">{money(ai.chargedMicro)}</td></tr>}
-          {other && <tr className="border-t border-slate-100 dark:border-white/5" data-testid="svc-other"><td className="py-1.5 pr-3 font-semibold">{other.label}</td><td className="pr-3">Email and SMS</td><td className="pr-3" /><td className="text-right">{money(other.chargedMicro)}</td></tr>}
-        </tbody>
-      </table>
+    <div className="space-y-3" data-testid="balance-card">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className={subCard}>
+          <p className={label}>Available balance</p>
+          <p className={big} data-testid="wallet-balance">{money(wallet.balanceMicro)}</p>
+          {wallet.owesMicro > 0 && <p className="text-xs font-semibold text-red-700 dark:text-red-300">Includes {money(wallet.owesMicro)} owed, taken from your next top-up.</p>}
+        </div>
+        <div className={subCard}>
+          <p className={label}>Free demo credit left</p>
+          <p className={big} data-testid="wallet-demo">{money(wallet.demoLeftMicro)}</p>
+          <p className={note}>of {money(wallet.demoCapMicro)} each month, {resetText(wallet.demoResetsOn)}</p>
+        </div>
+        <div className={subCard}>
+          <p className={label}>Status</p>
+          <p className="mt-1"><span data-testid="wallet-status" className={`inline-block rounded-full px-3 py-1 text-sm font-black ${view.cls}`}>{view.text}</span></p>
+          {wallet.mode === 'off' && <p className={`${note} mt-1`}>Billing is not switched on for your account. Nothing is being charged.</p>}
+        </div>
+      </div>
     </div>
   );
 }
-function History() {
+
+export function HowToAdd() {
+  return (
+    <div className={subCard} data-testid="how-to-add">
+      <h3 className="text-sm font-black text-slate-900 dark:text-white">How to add money</h3>
+      <p className={`${note} mt-1`}>Online payment is not available yet. <SupportLine /> and ask for funds to be added to your wallet. They show up here as "Funds added".</p>
+    </div>
+  );
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// This month's charges by service. The backend sends five services: calls (minutes), whatsapp (templates[]), ai (count),
+// number (rent) and other.
+export function UsageSection({ wallet }) {
+  const services = wallet.services || [];
+  const by = (k) => services.find((s) => s.key === k);
+  const calls = by('calls'), wa = by('whatsapp'), ai = by('ai'), number = by('number'), other = by('other');
+  const waCount = wa ? (wa.templates || []).filter((t) => t.category !== 'service').reduce((n, t) => n + (t.count || 0), 0) : 0;
+  const rows = [
+    calls && { key: 'calls', name: 'AI calls', used: `${calls.minutes || 0} min`, micro: calls.chargedMicro },
+    wa && { key: 'whatsapp', name: 'WhatsApp templates', used: plural(waCount, 'message', 'messages'), micro: wa.chargedMicro },
+    ai && { key: 'ai', name: 'WhatsApp AI auto-replies', used: plural(ai.count || 0, 'reply', 'replies'), micro: ai.chargedMicro },
+    number && { key: 'number', name: 'AI calling number', used: number.period ? `per ${number.period}` : '', micro: number.chargedMicro },
+    other && (other.chargedMicro || 0) !== 0 && { key: 'other', name: 'Other', used: '', micro: other.chargedMicro },
+  ].filter(Boolean);
+  return (
+    <div data-testid="usage-section">
+      <div className="flex items-baseline justify-between gap-3 mb-1">
+        <h3 className="text-sm font-black text-slate-900 dark:text-white">This month's usage</h3>
+        <p className="text-sm text-slate-800 dark:text-slate-200">Total charged <span className="font-black" data-testid="usage-total">{money(wallet.usedThisMonthMicro)}</span></p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left text-slate-800 dark:text-slate-200">
+          <thead><tr className={label}><th className="py-1 pr-3">Service</th><th className="pr-3">Used</th><th className="text-right">Charged</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-t border-slate-100 dark:border-white/10" data-testid={`usage-${r.key}`}>
+                <td className="py-1.5 pr-3 font-semibold">{r.name}</td><td className="pr-3">{r.used}</td><td className="text-right font-semibold">{money(r.micro)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`${note} mt-2`}>Email, OTP and normal WhatsApp replies are free.</p>
+    </div>
+  );
+}
+
+const PAGE = 15;
+
+// Transaction history, newest first, loaded one page at a time.
+export function History() {
   const [state, setState] = useState({ items: [], cursor: null, loading: true, error: false });
-  const apply = (data, append) => setState((s) => ({ items: append ? [...s.items, ...(data.items || [])] : (data.items || []), cursor: data.nextCursor || null, loading: false, error: false }));
-  useEffect(() => {
-    let alive = true;
-    getCostWalletLedger({ limit: 15 })
-      .then(({ data }) => { if (alive) apply(data, false); })
-      .catch(() => { if (alive) setState((s) => ({ ...s, loading: false, error: true })); });
-    return () => { alive = false; };
-  }, []);
-  const load = async (cursor) => {
+  const load = useCallback(async (cursor) => {
     setState((s) => ({ ...s, loading: true, error: false }));
     try {
-      const { data } = await getCostWalletLedger(cursor ? { cursor, limit: 15 } : { limit: 15 });
-      apply(data, !!cursor);
+      const { data } = await getCostWalletLedger(cursor ? { cursor, limit: PAGE } : { limit: PAGE });
+      setState((s) => ({ items: cursor ? [...s.items, ...(data.items || [])] : (data.items || []), cursor: data.nextCursor || null, loading: false, error: false }));
     } catch {
       setState((s) => ({ ...s, loading: false, error: true }));
     }
-  };  return (
-    <div data-testid="credit-history">
-      <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">History</p>
-      {state.error && <p className="text-xs text-red-600">Could not load history. <button type="button" className="underline" onClick={() => load(null)}>Retry</button></p>}
-      {!state.loading && !state.error && state.items.length === 0 && <p className="text-xs text-slate-500">No top-ups or usage yet.</p>}
-      <ul className="divide-y divide-slate-100 dark:divide-white/5 text-sm">
-        {state.items.map((it, i) => (
-          <li key={`${it.kind}-${it.day}-${it.label}-${i}`} className="flex items-start justify-between gap-3 py-1.5">
-            <span>
-              <span className="font-semibold">{it.label}</span>
-              <span className="ml-2 text-xs text-slate-400">{formatDayLabel(it.day)}</span>
-              {it.customerNote && <span className="block text-xs text-slate-500">{it.customerNote}</span>}
-            </span>
-            <span className={`whitespace-nowrap font-semibold ${it.direction === 'credit' ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>{it.direction === 'credit' ? '+' : '-'}{money(it.amountMicro)}</span>
-          </li>
-        ))}
+  }, []);
+  useEffect(() => { load(null); }, [load]);
+  return (
+    <div data-testid="wallet-history">
+      <h3 className="text-sm font-black text-slate-900 dark:text-white mb-1">Transaction history</h3>
+      {state.error && <p className="text-sm text-red-700 dark:text-red-300">Could not load history. <button type="button" className="font-bold underline" onClick={() => load(null)}>Retry</button></p>}
+      {!state.loading && !state.error && state.items.length === 0 && <p className={note}>No top-ups or usage yet.</p>}
+      <ul className="divide-y divide-slate-100 dark:divide-white/10 text-sm text-slate-800 dark:text-slate-200">
+        {state.items.map((it, i) => {
+          const d = describeLedgerItem(it);
+          return (
+            <li key={`${it.kind}-${it.day}-${it.label}-${i}`} className="flex items-start justify-between gap-3 py-2" data-testid="ledger-row">
+              <span>
+                <span className="font-semibold">{d.label}</span>
+                <span className="ml-2 text-xs text-slate-700 dark:text-slate-300">{formatDayLabel(it.day)}</span>
+                {it.customerNote && <span className="block text-xs text-slate-700 dark:text-slate-300">{it.customerNote}</span>}
+              </span>
+              <span className={`whitespace-nowrap font-bold ${d.sign === '+' ? 'text-emerald-800 dark:text-emerald-300' : ''}`}>{d.sign}{money(d.micro)}</span>
+            </li>
+          );
+        })}
       </ul>
-      {state.loading && <p className="text-xs text-slate-500">Loading...</p>}
-      {state.cursor && !state.loading && <button type="button" className="mt-2 text-xs font-bold underline" onClick={() => load(state.cursor)}>Show older</button>}
+      {state.loading && <p className={note}>Loading...</p>}
+      {state.cursor && !state.loading && <button type="button" className="mt-2 text-sm font-bold underline text-slate-900 dark:text-white" onClick={() => load(state.cursor)}>Load more</button>}
     </div>
   );
 }
-// Credits panel on the profile page: balance, free demo credit, what was used and at which rate, and history.
-// Shows only what the customer pays. It renders nothing when credits are switched off or cannot be loaded.
+
+// The wallet body for the Wallet page: balance and status, how to add money, this month's usage, history.
 export default function CreditsCard() {
   const [wallet, setWallet] = useState(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    getCostWallet().then((r) => { if (alive) setWallet(r.data); }).catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; };
+  const load = useCallback(() => {
+    setFailed(false);
+    getCostWallet().then((r) => setWallet(r.data)).catch(() => setFailed(true));
   }, []);
-  if (failed || !wallet || wallet.mode === 'off') return null;
-  const w = wallet;
+  useEffect(() => { load(); }, [load]);
+  if (failed) {
+    return <p role="alert" className={`${cardClass} p-5 text-sm text-red-700 dark:text-red-300`}>Could not load your wallet. <button type="button" className="font-bold underline" onClick={load}>Retry</button></p>;
+  }
+  if (!wallet) return <p className={`${cardClass} p-5 ${note}`}>Loading your wallet...</p>;
   return (
-    <section className={`${cardClass} p-5 mb-6 space-y-4`} aria-label="Credits" data-testid="credits-card">
-      <div>
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">Credits</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Your balance, your free demo credit and what you have used this month.</p>
-      </div>
-      <Banner wallet={w} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className={subCard}>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Balance</p>
-          <p className="text-xl font-black text-slate-900 dark:text-white" data-testid="credit-balance">{money(w.balanceMicro)}</p>
-          {w.owesMicro > 0 && <p className="text-[11px] text-red-600">Includes {money(w.owesMicro)} owed, taken from your next top-up.</p>}
-        </div>
-        <div className={subCard}>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Free demo credit left</p>
-          <p className="text-xl font-black text-slate-900 dark:text-white" data-testid="credit-demo">{money(w.demoLeftMicro)}</p>
-          <p className="text-[11px] text-slate-500">of {money(w.demoCapMicro)}, {resetText(w.demoResetsOn)}</p>
-        </div>
-        <div className={subCard}>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Used this month</p>
-          <p className="text-xl font-black text-slate-900 dark:text-white" data-testid="credit-used">{money(w.usedThisMonthMicro)}</p>
-        </div>
-      </div>
-      <ServicesTable services={w.services || []} />
+    <section className={`${cardClass} p-5 space-y-5`} aria-label="Wallet" data-testid="credits-card">
+      <BalanceCard wallet={wallet} />
+      <HowToAdd />
+      <PricesCard />
+      <UsageSection wallet={wallet} />
       <History />
     </section>
   );

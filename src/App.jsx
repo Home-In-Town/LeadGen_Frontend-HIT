@@ -73,6 +73,7 @@ const WhatsAppSetupPage = lazy(() => import('./pages/WhatsAppSetupPage'));
 const WhatsAppTemplatesPage = lazy(() => import('./pages/WhatsAppTemplatesPage'));
 const EmailTemplatesPage    = lazy(() => import('./pages/EmailTemplatesPage'));
 const ProfilePage           = lazy(() => import('./pages/ProfilePage'));
+const WalletPage            = lazy(() => import('./pages/WalletPage'));
 const ProjectsPage          = lazy(() => import('./pages/ProjectsPage'));
 const AddProjectPage        = lazy(() => import('./pages/AddProjectPage'));
 const EditProjectPage       = lazy(() => import('./pages/EditProjectPage'));
@@ -176,6 +177,7 @@ function OwnerApp() {
                 <Route path="/whatsapp-templates" element={<WhatsAppTemplatesPage />} />
                 <Route path="/email-templates" element={<EmailTemplatesPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+<Route path="/wallet" element={<WalletPage />} />
                 {/* Phase 2 only — HIT-connected features */}
                 {FEATURES.projects && <Route path="/projects" element={<ProjectsPage />} />}
                 {FEATURES.projects && <Route path="/projects/new" element={<AddProjectPage />} />}

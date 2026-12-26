@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import {
@@ -7,8 +7,7 @@ import {
   getHomeinTownStatus, createHomeinTownAccount, unlinkHomeintown,
   getUsageStats, syncIntegrationStatus,
 } from '../api';
-import CostingPanel from '../components/costing/CostingPanel';
-import CreditsCard from '../components/costing/CreditsCard';
+
 
 const cardClass = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm';
 const inputClass = 'w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all';
@@ -424,8 +423,12 @@ const ProfilePage = () => {
       </div>
 
       {/* ═══════ Costing ═══════ */}
-      <CreditsCard />
-      <CostingPanel />
+      <div className="rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5 mb-6 flex items-center justify-between gap-3" data-testid="wallet-link-card">
+        <p className="text-sm text-slate-700 dark:text-slate-300">Balance, prices, usage and transaction history.</p>
+        <Link to="/wallet" className="inline-flex items-center gap-1 text-sm font-black text-primary underline whitespace-nowrap">
+          <span className="material-symbols-outlined text-base" aria-hidden="true">account_balance_wallet</span> See Wallet
+        </Link>
+      </div>
 
       <div className="text-center pb-4">
         <p className="text-[10px] text-slate-400 dark:text-slate-500">Account ID: {user?.id} · Role: {user?.role}</p>
