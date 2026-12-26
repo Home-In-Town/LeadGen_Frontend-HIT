@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildResetBody, buildRuleBody, localIstToIso, minLocalIst } from './ruleBody';
-
-const base = { scope: 'global', component: 'tts', subKey: '', mode: 'percent', value: '25', when: 'now', note: 'a note' };
-
+const base = { scope: 'global', component: 'wa_template', subKey: '', mode: 'percent', value: '25', when: 'now', note: 'a note' };
 describe('buildRuleBody', () => {
   it('percent 25 -> percentBp 2500; negative and fractional percents', () => {
     expect(buildRuleBody(base).body.percentBp).toBe(2500);
@@ -10,11 +8,23 @@ describe('buildRuleBody', () => {
     expect(buildRuleBody({ ...base, value: '1001' }).errors.value).toBeTruthy();
     expect(buildRuleBody({ ...base, value: '1.234' }).errors.value).toBeTruthy();
   });
-  it('fixed shapes incl. LLM in/out and 4-decimal limit', () => {
+  it('fixed shape and 4-decimal limit', () => {
     expect(buildRuleBody({ ...base, mode: 'fixed', value: '3.5' }).body.fixed).toEqual({ perUnitInr: 3.5 });
     expect(buildRuleBody({ ...base, mode: 'fixed', value: '3.12345' }).errors.value).toBeTruthy();
-    expect(buildRuleBody({ ...base, component: 'llm', mode: 'fixed', value: '10', valueOut: '30' }).body.fixed).toEqual({ perMTokInInr: 10, perMTokOutInr: 30 });
-    expect(buildRuleBody({ ...base, component: 'llm', mode: 'fixed', value: '10', valueOut: '' }).errors.valueOut).toBeTruthy();
+  });
+  it('percent is refused for call, wa_auto_reply and number_rent', () => {
+    for (const component of ['call', 'wa_auto_reply', 'number_rent']) {
+      const r = buildRuleBody({ ...base, component, subKey: component === 'call' ? 'sarvam' : '' });
+      expect(r.body).toBeNull();
+      expect(r.errors.mode).toBeTruthy();
+    }
+  });
+  it('number_rent needs a period and sends it inside fixed; other services send none', () => {
+    const rent = { ...base, component: 'number_rent', mode: 'fixed', value: '500' };
+    expect(buildRuleBody({ ...rent, period: 'year' }).body.fixed).toEqual({ perUnitInr: 500, period: 'year' });
+    expect(buildRuleBody({ ...rent, period: 'month' }).body.fixed).toEqual({ perUnitInr: 500, period: 'month' });
+    expect(buildRuleBody(rent).errors.period).toBeTruthy();
+    expect(buildRuleBody({ ...base, component: 'call', subKey: 'sarvam', mode: 'fixed', value: '4.5', period: 'year' }).body.fixed).toEqual({ perUnitInr: 4.5 });
   });
   it('owner scope needs an owner', () => {
     expect(buildRuleBody({ ...base, scope: 'owner' }).errors.ownerId).toBeTruthy();
@@ -36,15 +46,14 @@ describe('buildRuleBody', () => {
     expect(minLocalIst(Date.parse('2026-10-30T10:00:10Z'))).toBe('2026-10-30T15:31');
   });
 });
-
-describe('buildResetBody (reset a customer to the default rate)', () => {
+describe('buildResetBody (reset a customer to the default price)', () => {
   it('posts an inherit rule with no rate', () => {
-    const { body, errors } = buildResetBody({ ownerId: 'o1', component: 'whatsapp', subKey: 'marketing', note: 'Reset to default rate' });
+    const { body, errors } = buildResetBody({ ownerId: 'o1', component: 'call', subKey: 'sarvam', note: 'Reset to default price' });
     expect(errors).toEqual({});
-    expect(body).toEqual({ scope: 'owner', ownerId: 'o1', component: 'whatsapp', subKey: 'marketing', mode: 'inherit', note: 'Reset to default rate' });
+    expect(body).toEqual({ scope: 'owner', ownerId: 'o1', component: 'call', subKey: 'sarvam', mode: 'inherit', note: 'Reset to default price' });
   });
   it('needs a customer and a note', () => {
-    const r = buildResetBody({ component: 'tts', note: 'x' });
+    const r = buildResetBody({ component: 'call', note: 'x' });
     expect(r.body).toBeNull();
     expect(r.errors.ownerId).toBeTruthy();
     expect(r.errors.note).toBeTruthy();

@@ -120,7 +120,7 @@ export default function CustomerDetailPage() {
       .then(({ data }) => { if (alive) { setCustomer(data); setError(''); } })
       .catch((e) => { if (alive) setError(errorMessage(e, 'Could not load this customer')); });
     getOwnerOverrides(ownerId)
-      .then(({ data }) => { if (alive) setPrices({ rows: data.rows || [], error: '' }); })
+      .then(({ data }) => { if (alive) setPrices({ rows: data.rows || [], history: data.history || [], error: '' }); })
       .catch((e) => { if (alive) setPrices({ rows: null, error: errorMessage(e, 'Could not load prices') }); });
     return () => { alive = false; };
   }, [ownerId, tick]);  useEffect(() => {
@@ -169,7 +169,7 @@ export default function CustomerDetailPage() {
       {recheck.msg && <p role="status" className="text-sm text-slate-600">{recheck.msg}</p>}
       {c.unbilledCount > 0 && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{c.unbilledCount} usage events this month have no price yet and were not charged. Set the rate below to price them later.</p>}
       {prices.error && <p role="alert" className="text-sm text-red-600">{prices.error} <button type="button" className="underline" onClick={reload}>Retry</button></p>}
-      {prices.rows && <CustomerPrices ownerId={c.ownerId} rows={prices.rows} onChanged={reload} />}
+      {prices.rows && <CustomerPrices ownerId={c.ownerId} rows={prices.rows} history={prices.history} onChanged={reload} />}
       <CustomerFbCampaigns ownerId={c.ownerId} />
       <section className={cardClass} aria-label="Usage and profit">
         <div className="flex flex-wrap items-center justify-between gap-2">
