@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { label: 'Leads',      icon: 'person',         path: '/crm'             },
   { label: 'Campaigns',  icon: 'campaign',       path: '/campaigns'       },
   { label: 'Automation', icon: 'smart_toy',      path: '/lead-automation' },
+  { label: 'Wallet',     icon: 'account_balance_wallet', path: '/wallet'  },
 ];
 
 const MobileBottomNav = () => {

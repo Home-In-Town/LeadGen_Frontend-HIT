@@ -25,6 +25,11 @@ export const APP_TAGLINE = IS_PHASE_1
 export const SHOW_POWERED_BY = IS_PHASE_1;
 export const POWERED_BY_TEXT = 'Powered by OneEmployee';
 
+// Where a customer asks for money to be added to the wallet (no payment gateway yet).
+// Set VITE_SUPPORT_EMAIL / VITE_SUPPORT_PHONE; when both are empty the UI shows a generic line.
+export const SUPPORT_EMAIL = String(import.meta.env.VITE_SUPPORT_EMAIL ?? '').trim();
+export const SUPPORT_PHONE = String(import.meta.env.VITE_SUPPORT_PHONE ?? '').trim();
+
 // Logo paths
 export const LOGO_PATH = IS_PHASE_1 ? '/webmagnetmedia-logo.png' : '/One Employee.svg';
 
