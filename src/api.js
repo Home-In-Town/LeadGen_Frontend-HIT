@@ -513,3 +513,11 @@ export const getLeadCost = (leadId) => costingApi.get(`/leads/${encodeURICompone
 export const getLeadCostEvents = (leadId, params) => costingApi.get(`/leads/${encodeURIComponent(leadId)}/events`, { params });
 export const getCostPrices = () => costingApi.get('/prices');export const getCostWallet = () => costingApi.get('/wallet');
 export const getCostWalletLedger = (params) => costingApi.get('/wallet/ledger', { params });
+
+// ====== ONLINE TOP-UPS (Razorpay) ======
+// The wallet comes from the session. Only the public key id ever reaches the browser.
+const paymentsApi = createApiInstance('/payments');
+export const getPaymentConfig = () => paymentsApi.get('/config');
+export const createPaymentOrder = (amountInr) => paymentsApi.post('/orders', { amountInr });
+export const verifyPayment = (body) => paymentsApi.post('/verify', body);
+export const getPayments = (params) => paymentsApi.get('', { params });

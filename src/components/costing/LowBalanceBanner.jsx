@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getPaymentConfig } from '../../api';
 import useCreditGate from '../../hooks/useCreditGate';
 import { formatInr, microToInr } from './costFormat';
 import { walletStatus } from './walletStatus';
@@ -9,7 +11,15 @@ import SupportLine from './SupportLine';
 export default function LowBalanceBanner() {
   const { wallet } = useCreditGate();
   const status = walletStatus(wallet);
-  if (!wallet || status === 'ok') return null;
+  const show = !!wallet && status !== 'ok';
+  const [canPay, setCanPay] = useState(false);
+  useEffect(() => {
+    if (!show) return undefined;
+    let alive = true;
+    (async () => getPaymentConfig())().then((r) => { if (alive) setCanPay(!!r.data?.allowed); }).catch(() => {});
+    return () => { alive = false; };
+  }, [show]);
+  if (!show) return null;
   const empty = status === 'empty';
   const left = formatInr(microToInr(wallet.spendableMicro));
   const tone = empty
@@ -19,9 +29,9 @@ export default function LowBalanceBanner() {
     <div role={empty ? 'alert' : 'status'} data-testid={empty ? 'low-balance-empty' : 'low-balance-low'} className={`mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-4 text-sm ${tone}`}>
       <span className="material-symbols-outlined text-[22px]" aria-hidden="true">{empty ? 'error' : 'warning'}</span>
       <p className="flex-1 min-w-[220px] font-semibold">
-        {empty ? `Your balance is empty: ${left} left.` : `Your balance is low: ${left} left.`} Calls and WhatsApp messages may stop when it runs out. <SupportLine />.
+        {empty ? `Your balance is empty: ${left} left.` : `Your balance is low: ${left} left.`} Calls and WhatsApp messages may stop when it runs out.{!canPay && <> <SupportLine />.</>}
       </p>
-      <Link to="/wallet" className="font-black underline whitespace-nowrap">View wallet</Link>
+      <Link to="/wallet" className="font-black underline whitespace-nowrap">{canPay ? 'Add money' : 'View wallet'}</Link>
     </div>
   );
 }

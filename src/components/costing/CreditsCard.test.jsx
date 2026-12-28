@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-vi.mock('../../api', () => ({ getCostWallet: vi.fn(), getCostWalletLedger: vi.fn(), getCostPrices: vi.fn() }));
-import { getCostWallet, getCostWalletLedger, getCostPrices } from '../../api';
+vi.mock('../../api', () => ({ getCostWallet: vi.fn(), getCostWalletLedger: vi.fn(), getCostPrices: vi.fn(), getPaymentConfig: vi.fn(), getPayments: vi.fn() }));
+import { getCostWallet, getCostWalletLedger, getCostPrices, getPaymentConfig, getPayments } from '../../api';
 import CreditsCard from './CreditsCard';
 
 const M = 1000000;
@@ -46,6 +46,8 @@ beforeEach(() => {
   getCostWallet.mockImplementation(() => ok(wallet()));
   getCostWalletLedger.mockImplementation(() => ok(ledger()));
   getCostPrices.mockImplementation(() => ok(prices));
+  getPaymentConfig.mockImplementation(() => ok({ allowed: false }));
+  getPayments.mockImplementation(() => ok({ items: [], nextCursor: null }));
 });
 
 describe('Wallet (CreditsCard)', () => {
