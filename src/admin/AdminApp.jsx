@@ -10,6 +10,7 @@ import SettingsPage from './SettingsPage';
 import PricingPage from './PricingPage';
 import EntriesPage from './EntriesPage';
 import ChangePinPage from './ChangePinPage';
+import PaymentsPage from './PaymentsPage';
 import AgenciesPage from './AgenciesPage';
 import AgencyDetailPage from './AgencyDetailPage';
 // Mounted at /admin/* by App.jsx, outside the owner providers.
@@ -26,6 +27,7 @@ export default function AdminApp() {
           <Route path="pricing" element={<PricingPage />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="entries" element={<EntriesPage />} />
+          <Route path="payments" element={<PaymentsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="agencies" element={<AgenciesPage />} />
           <Route path="agencies/:agencyId" element={<AgencyDetailPage />} />

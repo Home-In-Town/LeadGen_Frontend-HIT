@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getCostWallet, getCostWalletLedger } from '../../api';
+import { getCostWallet, getCostWalletLedger, getPaymentConfig } from '../../api';
+import { resetCreditGate } from '../../hooks/useCreditGate';
+import AddMoneyCard from './AddMoneyCard';
+import PaymentsList from './PaymentsList';
 import { formatDayLabel, formatInr, microToInr } from './costFormat';
 import { describeLedgerItem, walletStatus } from './walletStatus';
 import SupportLine from './SupportLine';
@@ -102,7 +105,7 @@ export function UsageSection({ wallet }) {
 const PAGE = 15;
 
 // Transaction history, newest first, loaded one page at a time.
-export function History() {
+export function History({ refreshKey }) {
   const [state, setState] = useState({ items: [], cursor: null, loading: true, error: false });
   const load = useCallback(async (cursor) => {
     setState((s) => ({ ...s, loading: true, error: false }));
@@ -113,7 +116,7 @@ export function History() {
       setState((s) => ({ ...s, loading: false, error: true }));
     }
   }, []);
-  useEffect(() => { load(null); }, [load]);
+  useEffect(() => { load(null); }, [load, refreshKey]);
   return (
     <div data-testid="wallet-history">
       <h3 className="text-sm font-black text-slate-900 dark:text-white mb-1">Transaction history</h3>
@@ -140,7 +143,7 @@ export function History() {
   );
 }
 
-// The wallet body for the Wallet page: balance and status, how to add money, this month's usage, history.
+// The wallet body for the Wallet page: balance and status, adding money, this month's usage, payments, history.
 export default function CreditsCard() {
   const [wallet, setWallet] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -149,6 +152,23 @@ export default function CreditsCard() {
     getCostWallet().then((r) => setWallet(r.data)).catch(() => setFailed(true));
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // undefined while loading; null when it cannot be read, which shows the "contact support" text.
+  const [payConfig, setPayConfig] = useState(undefined);
+  const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => getPaymentConfig())()
+      .then((r) => { if (alive) setPayConfig(r.data); })
+      .catch(() => { if (alive) setPayConfig(null); });
+    return () => { alive = false; };
+  }, []);
+  // Refresh in place: a failed re-read keeps the old figures and the payment message on screen.
+  const onPaid = useCallback(() => {
+    resetCreditGate();
+    setRefreshKey((k) => k + 1);
+    getCostWallet().then((r) => setWallet(r.data)).catch(() => {});
+  }, []);
   if (failed) {
     return <p role="alert" className={`${cardClass} p-5 text-sm text-red-700 dark:text-red-300`}>Could not load your wallet. <button type="button" className="font-bold underline" onClick={load}>Retry</button></p>;
   }
@@ -156,10 +176,11 @@ export default function CreditsCard() {
   return (
     <section className={`${cardClass} p-5 space-y-5`} aria-label="Wallet" data-testid="credits-card">
       <BalanceCard wallet={wallet} />
-      <HowToAdd />
+      {payConfig !== undefined && (payConfig?.allowed ? <AddMoneyCard config={payConfig} onPaid={onPaid} /> : <HowToAdd />)}
       <PricesCard />
       <UsageSection wallet={wallet} />
-      <History />
+      <PaymentsList allowed={!!payConfig?.allowed} refreshKey={refreshKey} />
+      <History refreshKey={refreshKey} />
     </section>
   );
 }
