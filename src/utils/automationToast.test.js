@@ -24,3 +24,17 @@ describe('buildAutomationToast', () => {
     expect(buildAutomationToast([{ status: 'rejected' }]).type).toBe('error');
   });
 });
+
+describe('buildAutomationToast when the wallet is empty', () => {
+  const res = (data) => ({ status: 'fulfilled', value: { data } });
+  it('says credit is finished when the call was paused', () => {
+    const t = buildAutomationToast([res({ voiceCallData: { pauseReason: 'CREDIT_LIMIT' } })]);
+    expect(t.type).toBe('error');
+    expect(t.message).toMatch(/credit is finished/i);
+    expect(t.message).not.toMatch(/will receive calls/i);
+  });
+  it('detects a paused WhatsApp message and counts only the blocked leads', () => {
+    const t = buildAutomationToast([res({ whatsappData: { lastError: 'CREDIT_LIMIT' } }), res({})]);
+    expect(t.message).toMatch(/for 1 of them/);
+  });
+});

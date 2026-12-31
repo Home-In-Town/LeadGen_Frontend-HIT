@@ -18,7 +18,7 @@ import * as api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { getFBCampaigns } from '../api';
 import { loadBusinessOptions, BUSINESS_LABELS } from '../utils/businessOptions';
-import { buildAutomationToast } from '../utils/automationToast';
+import { buildAutomationToast, hasCreditBlock } from '../utils/automationToast';
 import { useNotifications } from '../context/NotificationContext';
 import { BRAND_COLOR } from '../config/phase';
 
@@ -248,7 +248,7 @@ const UsersPage = () => {
         setProcessingMessage(`Creating leads ${processed}/${userIds.length}...`);
       }
 
-      if (bulkMode === 'automate' && successCount > 0) {
+      if (successCount > 0 && (bulkMode === 'automate' || hasCreditBlock(allResults))) {
         // Was: a second POST /campaigns/upload here. createLeadFromUser already starts the
         // call, first template and ladder, and the upload always failed (HIT project id sent
         // as a Facebook campaign id), so the toast said "automation failed" for leads whose
