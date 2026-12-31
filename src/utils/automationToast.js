@@ -21,6 +21,13 @@ export function skipReasonText(code) {
   return 'WhatsApp send fail hua';
 }
 
+/** True when the server paused this lead's call or WhatsApp because the wallet is empty. */
+export function isCreditBlocked(data) {
+  return [data?.voiceCallData?.pauseReason, data?.whatsappData?.lastError, data?.automationSkip?.code].includes('CREDIT_LIMIT');
+}
+
+export const hasCreditBlock = (results) => results.some(r => r.status === 'fulfilled' && isCreditBlocked(r.value?.data));
+
 /** @param results Promise.allSettled results of createLeadFromUser (axios responses) */
 export function buildAutomationToast(results) {
   const ok = results.filter(r => r.status === 'fulfilled');
@@ -29,6 +36,12 @@ export function buildAutomationToast(results) {
   const created = ok.length;
   const failTail = failCount > 0 ? ` · ${failCount} failed` : '';
   if (created === 0) return { message: `Leads create nahi hue${failTail}`, type: 'error' };
+  const blocked = ok.filter(r => isCreditBlocked(r.value?.data)).length;
+  if (blocked > 0) {
+    const saved = created === 1 ? 'The lead was saved' : `${created} leads were saved`;
+    const which = blocked === created ? '' : ` for ${blocked} of them`;
+    return { message: `Your credit is finished. ${saved}, but calls or messages were not sent${which}. Add funds to your wallet.${failTail}`, type: 'error' };
+  }
   if (skipCodes.length === 0) {
     return { message: `Automation started! ${created} leads will receive calls shortly.${failTail}`, type: 'success' };
   }
