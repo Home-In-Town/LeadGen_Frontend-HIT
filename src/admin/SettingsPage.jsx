@@ -5,7 +5,7 @@ import { btnGhost, btnPrimary, cardClass, errorMessage } from './format';
 const MODES = [
   { id: 'off', title: 'Off', text: 'Nobody is limited and customers see nothing about credits.' },
   { id: 'warn', title: 'Warn only', text: 'Customers see low-balance warnings. Nothing is blocked. We record who would have been blocked.' },
-  { id: 'on', title: 'On', text: 'Customers with no funds and no demo credit left cannot start paid actions (calls, templates, campaigns).' },
+  { id: 'on', title: 'On', text: 'Customers with no funds and no signup credit left cannot start paid actions (calls, templates, campaigns).' },
 ];
 const modeTitle = (id) => MODES.find((m) => m.id === id)?.title || id;
 function Checks({ checks }) {

@@ -15,11 +15,6 @@ const big = 'text-2xl font-black text-slate-900 dark:text-white';
 const note = 'text-xs text-slate-700 dark:text-slate-300';
 
 const money = (micro) => formatInr(microToInr(micro));
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const resetText = (iso) => {
-  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso || '');
-  return m ? `resets ${Number(m[2])} ${MONTHS[Number(m[1]) - 1]}` : '';
-};
 
 const STATUS_VIEW = {
   ok: { text: 'OK', cls: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' },
@@ -27,23 +22,26 @@ const STATUS_VIEW = {
   empty: { text: 'Empty', cls: 'bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200' },
 };
 
-// Available (paid) balance, free demo credit that resets monthly, and the status from the backend's own signal.
+// Available (paid) balance, one-time signup credit left, and the status from the backend's own signal.
 export function BalanceCard({ wallet }) {
   const status = walletStatus(wallet);
   const view = STATUS_VIEW[status];
+  const showFree = wallet.demoCapMicro > 0 || wallet.demoLeftMicro > 0;
   return (
     <div className="space-y-3" data-testid="balance-card">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={`grid gap-3 ${showFree ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <div className={subCard}>
           <p className={label}>Available balance</p>
           <p className={big} data-testid="wallet-balance">{money(wallet.balanceMicro)}</p>
           {wallet.owesMicro > 0 && <p className="text-xs font-semibold text-red-700 dark:text-red-300">Includes {money(wallet.owesMicro)} owed, taken from your next top-up.</p>}
         </div>
-        <div className={subCard}>
-          <p className={label}>Free demo credit left</p>
-          <p className={big} data-testid="wallet-demo">{money(wallet.demoLeftMicro)}</p>
-          <p className={note}>of {money(wallet.demoCapMicro)} each month, {resetText(wallet.demoResetsOn)}</p>
-        </div>
+        {showFree && (
+          <div className={subCard}>
+            <p className={label}>Free signup credit left</p>
+            <p className={big} data-testid="wallet-demo">{money(wallet.demoLeftMicro)}</p>
+            {wallet.demoCapMicro > 0 && <p className={note}>of {money(wallet.demoCapMicro)}</p>}
+          </div>
+        )}
         <div className={subCard}>
           <p className={label}>Status</p>
           <p className="mt-1"><span data-testid="wallet-status" className={`inline-block rounded-full px-3 py-1 text-sm font-black ${view.cls}`}>{view.text}</span></p>

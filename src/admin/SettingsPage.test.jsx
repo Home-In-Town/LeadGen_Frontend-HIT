@@ -5,7 +5,7 @@ vi.mock('./adminApi', () => ({ getBillingConfig: vi.fn(), getBillingPreflight: v
 import * as admin from './adminApi';
 import SettingsPage from './SettingsPage';
 import { ok, httpError } from './testUtils';
-const cfg = (over = {}) => ({ mode: 'warn', demoMicro: 100000000, overdraftCapMicro: 50000000, voiceHoldMinutes: 5, voiceMaxDurationConfirmed: false, propagationSeconds: 15, ...over });
+const cfg = (over = {}) => ({ mode: 'warn', signupCreditMicro: 50000000, overdraftCapMicro: 50000000, voiceHoldMinutes: 5, voiceMaxDurationConfirmed: false, propagationSeconds: 15, ...over });
 const pre = (over = {}) => ({
   canEnableOn: false, telephonyUnpriced: true, wouldBlockCount: 4,
   checks: [

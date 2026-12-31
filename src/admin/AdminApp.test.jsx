@@ -39,7 +39,7 @@ beforeEach(() => {
   admin.listEntries.mockImplementation(() => ok({ entries: [] }));
   admin.getWalletCustomers.mockImplementation(() => ok({ customers: [], total: 0, page: 1, limit: 25, month: '2026-10' }));
   admin.getBillingSummary.mockImplementation(() => ok({ month: '2026-10', mode: 'warn', blocked: 0, low: 0, owedMicro: 0, fundsHeldMicro: 0, chargedThisMonthMicro: 0, profitThisMonthMicro: 0 }));
-  admin.getBillingConfig.mockImplementation(() => ok({ mode: 'warn', demoMicro: 100000000, overdraftCapMicro: 50000000, voiceHoldMinutes: 5, voiceMaxDurationConfirmed: false, propagationSeconds: 15 }));
+  admin.getBillingConfig.mockImplementation(() => ok({ mode: 'warn', signupCreditMicro: 50000000, overdraftCapMicro: 50000000, voiceHoldMinutes: 5, voiceMaxDurationConfirmed: false, propagationSeconds: 15 }));
   admin.getBillingPreflight.mockImplementation(() => ok({ canEnableOn: false, telephonyUnpriced: true, wouldBlockCount: 0, checks: [] }));
 });
 

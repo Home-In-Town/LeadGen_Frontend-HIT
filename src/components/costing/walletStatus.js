@@ -5,7 +5,7 @@
 //   state 'low'                      -> low, or empty when spendableMicro <= 0 (mode warn: not blocked, but nothing left)
 //   state 'ok'                       -> ok (also what the backend sends when billing mode is off, or in warn mode for an
 //                                       owner who was never funded, so those owners never see a scary banner)
-// The backend's own "low" is: spendable (paid + demo) is Rs 100 or less, or under 20% of this month's allowance.
+// The backend's own "low" is: spendable (paid + signup credit) is Rs 100 or less (Rs 10 if never topped up), or under 20% of this month's allowance.
 // Fallback only when the response has no `state` (older backend): empty at <= 0, low below Rs 100.
 export const LOW_FALLBACK_MICRO = 100 * 1000000;
 
@@ -35,7 +35,7 @@ export function describeLedgerItem(it) {
   const micro = Number(it.amountMicro) || 0;
   if (it.kind === 'topup') return { label: 'Funds added', sign: '+', micro: Math.abs(micro) };
   if (it.kind === 'reduction') return { label: 'Funds adjusted', sign: '-', micro: Math.abs(micro) };
-  if (it.kind === 'demo_grant') return { label: 'Demo credit', sign: '+', micro: Math.abs(micro) };
+  if (it.kind === 'demo_grant') return { label: 'Free signup credit', sign: '+', micro: Math.abs(micro) };
   if (it.kind === 'usage' || it.kind === 'usage_reversal') {
     const base = USAGE_LABELS[it.label] || it.label || 'Usage';
     if (micro < 0 || it.kind === 'usage_reversal') return { label: `Refund / reversal: ${base}`, sign: '+', micro: Math.abs(micro) };

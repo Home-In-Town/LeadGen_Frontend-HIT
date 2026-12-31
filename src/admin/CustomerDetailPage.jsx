@@ -6,7 +6,7 @@ import CustomerFbCampaigns from './CustomerFbCampaigns';
 import FundsDialog from './FundsDialog';
 import StatusPill from './StatusPill';
 import {
-  DEMO_CAP_RUPEES, LEDGER_LABELS, btnGhost, cardClass, errorMessage, formatDateTime, formatInr, formatMicro, inputClass, ledgerChangeMicro, monthOptions,
+  LEDGER_LABELS, btnGhost, cardClass, errorMessage, formatDateTime, formatInr, formatMicro, inputClass, ledgerChangeMicro, monthOptions,
 } from './format';
 const MODE_NOTE = {
   off: 'Enforcement is Off, so this customer is never limited.',
@@ -50,7 +50,7 @@ function Ledger({ ownerId, reloadKey }) {
           <option value="topup">Funds added</option>
           <option value="reduction">Funds reduced</option>
           <option value="usage">Usage</option>
-          <option value="demo_grant">Monthly demo credit</option>
+          <option value="demo_grant">Free signup credit</option>
         </select>
       </label>
       {state.error && <p role="alert" className="mt-2 text-sm text-red-600">{state.error}</p>}
@@ -158,7 +158,7 @@ export default function CustomerDetailPage() {
       {MODE_NOTE[c.mode] && <p className="text-sm text-slate-600">{MODE_NOTE[c.mode]}</p>}
       <div className="grid gap-3 md:grid-cols-3">
         <Big label="Balance" testId="balance" sub={c.owesMicro > 0 ? <span className="text-xs text-red-600">{formatMicro(c.owesMicro)} owed, repaid from the next top-up</span> : null}>{formatMicro(c.balanceMicro)}</Big>
-        <Big label="Demo left this month" testId="demo-left" sub={<span className="text-xs text-slate-500">of Rs{DEMO_CAP_RUPEES}, free every month</span>}>{formatMicro(c.demoLeftMicro)}</Big>
+        <Big label="Signup credit left" testId="demo-left" sub={<span className="text-xs text-slate-500">{c.demoCapMicro > 0 ? `of ${formatMicro(c.demoCapMicro)}, one-time signup credit` : 'one-time signup credit'}</span>}>{formatMicro(c.demoLeftMicro)}</Big>
         <Big label="Used this month" testId="used">{formatMicro(c.usedThisMonthMicro)}</Big>
       </div>
       <div className="flex flex-wrap gap-3">
