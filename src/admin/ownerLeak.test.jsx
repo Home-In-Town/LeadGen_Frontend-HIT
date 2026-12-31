@@ -56,8 +56,8 @@ describe('owner bundle shows customer price only', () => {
 describe('owner wallet shows customer price only', () => {
   // Shape of GET /api/costing/wallet and /wallet/ledger (backend services/wallet/views.js owner* functions).
   const wallet = {
-    mode: 'on', state: 'limit_reached', balanceMicro: 0, demoLeftMicro: 0, demoCapMicro: 100000000, owesMicro: 0, spendableMicro: 0,
-    usedThisMonthMicro: 100000000, month: '2026-10', demoResetsOn: '2026-11-01',
+    mode: 'on', state: 'limit_reached', balanceMicro: 0, demoLeftMicro: 0, demoCapMicro: 50000000, owesMicro: 0, spendableMicro: 0,
+    usedThisMonthMicro: 100000000, month: '2026-10', demoResetsOn: null,
     services: [
       { key: 'calls', label: 'AI calling', rateLabel: 'Rs 6.00 / minute', minutes: 10, chargedMicro: 60000000 },
       { key: 'whatsapp', label: 'WhatsApp', chargedMicro: 8500000, templates: [{ category: 'marketing', rateLabel: 'Rs 0.85 / message', count: 10, chargedMicro: 8500000 }] },

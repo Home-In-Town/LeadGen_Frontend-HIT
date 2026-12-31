@@ -6,8 +6,8 @@ import CreditsCard from './CreditsCard';
 
 const M = 1000000;
 const wallet = (over = {}) => ({
-  mode: 'on', state: 'ok', balanceMicro: 500 * M, demoLeftMicro: 60 * M, demoCapMicro: 100 * M, owesMicro: 0, spendableMicro: 560 * M,
-  usedThisMonthMicro: 40 * M, month: '2026-10', demoResetsOn: '2026-11-01', unbilledNote: false,
+  mode: 'on', state: 'ok', balanceMicro: 500 * M, demoLeftMicro: 30 * M, demoCapMicro: 50 * M, owesMicro: 0, spendableMicro: 560 * M,
+  usedThisMonthMicro: 40 * M, month: '2026-10', demoResetsOn: null, unbilledNote: false,
   services: [
     { key: 'calls', label: 'AI calling', rateLabel: 'Rs 3.50 / minute', voices: [], minutes: 12.5, chargedMicro: 75 * M },
     { key: 'whatsapp', label: 'WhatsApp', templateRateLabel: 'Rs 1.00 / message', chargedMicro: 9 * M, templates: [
@@ -37,7 +37,7 @@ const ledger = (extra = {}) => ({ items: [
   { kind: 'usage', day: '2026-10-21', ts: null, amountMicro: 0.5 * M, direction: 'debit', label: 'AI replies', customerNote: null },
   { kind: 'usage', day: '2026-10-21', ts: null, amountMicro: 500 * M, direction: 'debit', label: 'AI calling number', customerNote: null },
   { kind: 'usage', day: '2026-10-19', ts: null, amountMicro: -2 * M, direction: 'debit', label: 'AI calling', customerNote: null },
-  { kind: 'demo_grant', day: '2026-10-01', ts: null, amountMicro: 100 * M, direction: 'credit', label: 'Monthly demo credit', customerNote: null },
+  { kind: 'demo_grant', day: '2026-10-01', ts: null, amountMicro: 50 * M, direction: 'credit', label: 'Free signup credit', customerNote: null },
 ], nextCursor: null, ...extra });
 const ok = (data) => Promise.resolve({ data });
 
@@ -51,11 +51,20 @@ beforeEach(() => {
 });
 
 describe('Wallet (CreditsCard)', () => {
-  it('shows available balance, free demo credit with its reset date, and status OK', async () => {
+  it('hides the free-credit box when there was no signup grant and nothing is left', async () => {
+    getCostWallet.mockImplementation(() => ok(wallet({ demoLeftMicro: 0, demoCapMicro: 0 })));
+    render(<CreditsCard />);
+    await screen.findByTestId('wallet-balance');
+    expect(screen.queryByTestId('wallet-demo')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/signup credit left/i);
+  });
+
+  it('shows available balance, one-time signup credit, and status OK', async () => {
     render(<CreditsCard />);
     expect((await screen.findByTestId('wallet-balance')).textContent).toBe('\u20B9500.00');
-    expect(screen.getByTestId('wallet-demo').textContent).toBe('\u20B960.00');
-    expect(screen.getByText(/of \u20B9100\.00 each month, resets 1 Nov/)).toBeTruthy();
+    expect(screen.getByTestId('wallet-demo').textContent).toBe('\u20B930.00');
+    expect(screen.getByText('of \u20B950.00')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/resets|each month/i);
     expect(screen.getByTestId('wallet-status').textContent).toBe('OK');
   });
   it('shows Low and Empty from the backend state', async () => {
@@ -115,7 +124,7 @@ describe('Wallet (CreditsCard)', () => {
     expect(h).toMatch(/Auto-reply.*-\u20B90\.5000/);
     expect(h).toMatch(/Calling number rent.*-\u20B9500\.00/);
     expect(h).toMatch(/Refund \/ reversal: Call charge.*\+\u20B92\.00/);
-    expect(h).toMatch(/Demo credit.*\+\u20B9100\.00/);
+    expect(h).toMatch(/Free signup credit.*\+\u20B950\.00/);
   });
   it('loads older history with the cursor and appends it', async () => {
     getCostWalletLedger.mockImplementationOnce(() => ok(ledger({ nextCursor: '2026-10-01' })));

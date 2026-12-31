@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import StatusPill from './StatusPill';
 import { getBillingSummary, getWalletCustomers } from './adminApi';
 import {
-  DEMO_CAP_RUPEES, LOW_BALANCE_PERCENT, LOW_BALANCE_RUPEES,
+  LOW_BALANCE_PERCENT, LOW_BALANCE_RUPEES, LOW_BALANCE_UNFUNDED_RUPEES,
   cardClass, errorMessage, formatMicro, inputClass, btnGhost,
 } from './format';
 const PAGE_SIZE = 25;
@@ -93,7 +93,7 @@ export default function CustomersPage() {
         <div className={`${cardClass} overflow-x-auto`}>
           <table className="w-full text-sm text-left">
             <thead><tr className="text-xs text-slate-500">
-              <th className="py-1 pr-3">Name</th><th className="pr-3">Phone</th><th className="pr-3">Balance</th><th className="pr-3">Demo left (of Rs{DEMO_CAP_RUPEES})</th><th className="pr-3">Used this month</th><th className="pr-3">Profit</th><th>Status</th>
+              <th className="py-1 pr-3">Name</th><th className="pr-3">Phone</th><th className="pr-3">Balance</th><th className="pr-3">Signup credit left</th><th className="pr-3">Used this month</th><th className="pr-3">Profit</th><th>Status</th>
             </tr></thead>
             <tbody>
               {rows.map((c) => (
@@ -111,7 +111,7 @@ export default function CustomersPage() {
             </tbody>
           </table>
           <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-            <span>Low means under {LOW_BALANCE_PERCENT}% of this month's allowance left, or Rs{LOW_BALANCE_RUPEES} or less. Blocked means nothing is left to spend.</span>
+            <span>Low means Rs{LOW_BALANCE_RUPEES} or less left (Rs{LOW_BALANCE_UNFUNDED_RUPEES} or less if never topped up), or under {LOW_BALANCE_PERCENT}% of this month's allowance left. Blocked means nothing is left to spend.</span>
             <span className="flex items-center gap-2">
               <button type="button" className={btnGhost} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
               Page {page} of {pages}

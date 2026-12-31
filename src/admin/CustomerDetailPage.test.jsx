@@ -11,7 +11,7 @@ import CustomerDetailPage from './CustomerDetailPage';
 import { ok, httpError } from './testUtils';
 const M = 1000000;
 const customer = (over = {}) => ({
-  ownerId: 'o1', name: 'Asha Sharma', phone: '9000000001', status: 'active', mode: 'on', balanceMicro: 500 * M, heldMicro: 0, demoLeftMicro: 60 * M, demoCapMicro: 100 * M,
+  ownerId: 'o1', name: 'Asha Sharma', phone: '9000000001', status: 'active', mode: 'on', balanceMicro: 500 * M, heldMicro: 0, demoLeftMicro: 30 * M, demoCapMicro: 50 * M,
   owesMicro: 0, spendableMicro: 560 * M, usedThisMonthMicro: 40 * M, costThisMonthMicro: 30 * M, profitThisMonthMicro: 10 * M, unbilledCount: 0, wouldBlockCount: 0, recentLedger: [],
   audit: [{ at: '2026-10-20T10:00:00.000Z', adminId: 'a1', adminPhone: '9000000000', action: 'fund_add', amountMicro: 500 * M, balanceBefore: { paid: 0 }, balanceAfter: { paid: 500 * M }, note: 'UPI ref 123', forced: false, result: 'ok' }],
   ...over,
@@ -29,7 +29,7 @@ const priceRows = [
   row('number_rent', '', 'AI calling number', 'per year', null, 500, 500, { period: 'year' }),
 ];
 const ruleHist = { ruleId: 'r1', scope: 'owner', ownerId: 'o1', ownerLabel: 'Asha', component: 'call', subKey: 'sarvam', mode: 'fixed', percentBp: null, fixed: { perUnitInr: 4 }, effectiveFrom: '2026-10-01T00:00:00.000Z', createdAt: '2026-10-01T00:00:00.000Z', createdBy: 'admin1', note: 'loyalty price' };
-const ledgerItem = (over = {}) => ({ id: 'l1', type: 'topup', ts: '2026-10-20T10:00:00.000Z', amountMicro: 500 * M, paidDelta: 500 * M, demoDelta: 0, balanceAfter: { paid: 500 * M, demo: 100 * M }, note: 'UPI ref 123', customerNote: 'Thanks', actor: { kind: 'admin', phone: '9000000000' }, ...over });
+const ledgerItem = (over = {}) => ({ id: 'l1', type: 'topup', ts: '2026-10-20T10:00:00.000Z', amountMicro: 500 * M, paidDelta: 500 * M, demoDelta: 0, balanceAfter: { paid: 500 * M, demo: 50 * M }, note: 'UPI ref 123', customerNote: 'Thanks', actor: { kind: 'admin', phone: '9000000000' }, ...over });
 const dash = { totals: { baseInr: 30, customerInr: 40, profitInr: 10 }, byComponent: [{ component: 'telephony', label: 'AI calling', baseInr: 30, customerInr: 40, profitInr: 10 }] };
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/admin/customers/o1']}>
@@ -47,7 +47,7 @@ describe('CustomerDetailPage', () => {
   it('shows the three numbers and two big buttons', async () => {
     renderPage();
     expect((await screen.findByTestId('balance')).textContent).toBe('Rs 500.00');
-    expect(screen.getByTestId('demo-left').textContent).toBe('Rs 60.00');
+    expect(screen.getByTestId('demo-left').textContent).toBe('Rs 30.00');
     expect(screen.getByTestId('used').textContent).toBe('Rs 40.00');
     expect(screen.getByRole('button', { name: 'Add funds' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reduce funds' })).toBeTruthy();

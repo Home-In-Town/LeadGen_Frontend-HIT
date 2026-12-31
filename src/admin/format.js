@@ -81,10 +81,11 @@ export const lockMessage = (retryAfterSec) => {
 };
 // ---- Wallet money helpers (the backend sends micro-INR integers; 1 rupee = 1,000,000 micro) ----
 export const MICRO = 1000000;
-// Low = spendable under 20% of the month's allowance or <= Rs100. The backend decides the status; these only feed the help text.
+// Low = spendable <= Rs100 (Rs10 if never topped up) or under 20% of the month's allowance. The backend decides the status;
+// these only feed the help text.
 export const LOW_BALANCE_RUPEES = 100;
 export const LOW_BALANCE_PERCENT = 20;
-export const DEMO_CAP_RUPEES = 100;
+export const LOW_BALANCE_UNFUNDED_RUPEES = 10;
 const numOr0 = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
 export const microToRupees = (m) => Math.round(numOr0(m) / 10000) / 100;
 // "12.34" or 12.34 -> micro. null for anything that is not a plain amount with at most 2 decimals (same rule as the server).
@@ -130,7 +131,7 @@ export const STATUS_CLASSES = {
 export const LEDGER_LABELS = {
   topup: 'Funds added',
   reduction: 'Funds reduced',
-  demo_grant: 'Monthly demo credit',
+  demo_grant: 'Free signup credit',
   usage: 'Usage',
   usage_reversal: 'Usage refunded',
 };

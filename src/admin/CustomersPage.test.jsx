@@ -6,7 +6,7 @@ import * as admin from './adminApi';
 import CustomersPage from './CustomersPage';
 import { ok, httpError } from './testUtils';
 const M = 1000000;
-const cust = (over = {}) => ({ ownerId: 'o1', name: 'Asha Sharma', phone: '9000000001', balanceMicro: 500 * M, demoLeftMicro: 100 * M, demoCapMicro: 100 * M, owesMicro: 0, spendableMicro: 600 * M, usedThisMonthMicro: 40 * M, profitMicro: 12 * M, status: 'active', wouldBlockCount: 0, ...over });
+const cust = (over = {}) => ({ ownerId: 'o1', name: 'Asha Sharma', phone: '9000000001', balanceMicro: 500 * M, demoLeftMicro: 50 * M, demoCapMicro: 50 * M, owesMicro: 0, spendableMicro: 600 * M, usedThisMonthMicro: 40 * M, profitMicro: 12 * M, status: 'active', wouldBlockCount: 0, ...over });
 const list = (customers, total = customers.length) => ({ customers, total, page: 1, limit: 25, month: '2026-10' });
 const summary = { month: '2026-10', mode: 'warn', blocked: 2, low: 3, owedMicro: 0, fundsHeldMicro: 10 * M, chargedThisMonthMicro: 900 * M, profitThisMonthMicro: 250 * M };
 const renderPage = () => render(<MemoryRouter><CustomersPage /></MemoryRouter>);
@@ -26,7 +26,7 @@ describe('CustomersPage', () => {
     expect(row.textContent).toMatch(/Asha Sharma/);
     expect(row.textContent).toMatch(/9000000001/);
     expect(row.textContent).toMatch(/Rs 500\.00/);
-    expect(row.textContent).toMatch(/Rs 100\.00/);
+    expect(row.textContent).toMatch(/Rs 50\.00/);
     expect(row.textContent).toMatch(/Rs 40\.00/);
     expect(row.textContent).toMatch(/Rs 12\.00/);
     expect(screen.getAllByTestId('status-pill').map((p) => p.textContent)).toEqual(['Active', 'Blocked', 'Low']);
@@ -83,6 +83,6 @@ describe('CustomersPage', () => {
   });
   it('explains Low and Blocked in plain words', async () => {
     renderPage();
-    expect(await screen.findByText(/Low means under 20% of this month's allowance left, or Rs100 or less/)).toBeTruthy();
+    expect(await screen.findByText(/Low means Rs100 or less left \(Rs10 or less if never topped up\), or under 20% of this month's allowance left/)).toBeTruthy();
   });
 });
