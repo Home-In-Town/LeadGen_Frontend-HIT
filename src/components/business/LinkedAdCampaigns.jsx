@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getFBCampaigns } from '../../api';
 
 const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5';
@@ -11,6 +12,7 @@ const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/
  * agency on the Facebook Ads page were invisible from the agency itself.
  */
 export default function LinkedAdCampaigns({ entityKey, noun = 'business' }) {
+  const navigate = useNavigate();
   const [rows, setRows] = useState(null);   // null = loading
   const [failed, setFailed] = useState(false);
 
@@ -57,7 +59,10 @@ export default function LinkedAdCampaigns({ entityKey, noun = 'business' }) {
       {rows && rows.length > 0 && (
         <div className="space-y-2">
           {rows.map((c) => (
-            <div key={c.campaignId} className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02]">
+            <div key={c.campaignId} role="button" tabIndex={0} title="Open this campaign in Facebook Ads"
+              onClick={() => navigate(`/integrations/facebook?campaign=${encodeURIComponent(c.campaignId)}`)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/integrations/facebook?campaign=${encodeURIComponent(c.campaignId)}`); } }}
+              className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02] cursor-pointer hover:border-primary/40 hover:bg-slate-100/70 dark:hover:bg-white/[0.05] transition-all">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white text-[10px] font-bold flex-shrink-0">f</div>
                 <div className="min-w-0">

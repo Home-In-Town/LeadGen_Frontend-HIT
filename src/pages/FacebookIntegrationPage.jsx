@@ -10,7 +10,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { scopeFbLeads } from '../utils/fbScope';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     getFBStatus,
     disconnectFacebook,
@@ -260,8 +260,15 @@ function TabOverview({ status, campaigns, fbLeads, onConnect, onDisconnect, disc
 
 // ─── Tab 2: Campaigns & Forms ────────────────────────────────────────────────
 
-function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
-    const [expanded, setExpanded]         = useState(false);
+function CampaignCard({ campaign, onMappingCreated, hitLinked, projects, focused = false }) {
+    // `focused` = opened from a business page (?campaign=<id>): start expanded and scroll here.
+    const [expanded, setExpanded]         = useState(focused);
+    const cardRef = useRef(null);
+    useEffect(() => {
+        if (focused && cardRef.current && typeof cardRef.current.scrollIntoView === 'function') {
+            cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [focused]);
     const [showConfig, setShowConfig]     = useState(false);
     const [assigningProject, setAssigningProject] = useState(false);
     const { addToast } = useNotifications();
@@ -295,7 +302,7 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
 
     return (
         <>
-        <div className="border border-slate-200/70 dark:border-white/10 rounded-2xl overflow-hidden">
+        <div ref={cardRef} className={`border rounded-2xl overflow-hidden ${focused ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200/70 dark:border-white/10'}`}>
             <div className="w-full flex items-center justify-between gap-3 px-5 py-4 bg-slate-50/80 dark:bg-white/[0.02] hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-all">
                 <button onClick={() => setExpanded(v => !v)}
                     className="flex items-center gap-3 min-w-0 flex-1 text-left">
@@ -455,7 +462,7 @@ function CampaignCard({ campaign, onMappingCreated, hitLinked, projects }) {
     );
 }
 
-function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects, restricted, locked, onChooseCampaigns }) {
+function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnected, onMappingCreated, hitLinked, hitProjects, restricted, locked, onChooseCampaigns, focusCampaignId = '' }) {
     const ORDER = { ACTIVE: 0, PAUSED: 1, ARCHIVED: 2, DELETED: 3 };
     const sorted = [...campaigns].sort((a, b) => {
         // Default campaigns always first
@@ -523,6 +530,7 @@ function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnecte
                             onMappingCreated={onMappingCreated}
                             hitLinked={hitLinked}
                             projects={hitProjects}
+                            focused={!!focusCampaignId && camp.campaignId === focusCampaignId}
                         />
                     ))}
                 </div>
@@ -539,6 +547,7 @@ function TabCampaigns({ campaigns, campaignsLoading, onSync, syncing, isConnecte
                             onMappingCreated={onMappingCreated}
                             hitLinked={hitLinked}
                             projects={hitProjects}
+                            focused={!!focusCampaignId && camp.campaignId === focusCampaignId}
                         />
                     ))}
                 </div>
@@ -980,7 +989,10 @@ const FacebookIntegrationPage = () => {
     const { user } = useAuth();
 
     // ── state ──
-    const [activeTab,   setActiveTab]   = useState('overview');
+    // ?campaign=<id> (from an agency / product page) opens the Campaigns tab on that campaign.
+    const [searchParams] = useSearchParams();
+    const focusCampaignId = searchParams.get('campaign') || '';
+    const [activeTab,   setActiveTab]   = useState(focusCampaignId ? 'campaigns' : 'overview');
     const [status,      setStatus]      = useState(null);     // null = loading
     const [loadError,   setLoadError]   = useState('');
     const [campaigns,   setCampaigns]   = useState([]);
@@ -1228,6 +1240,7 @@ const FacebookIntegrationPage = () => {
                         restricted={campRestricted}
                         locked={campLocked}
                         onChooseCampaigns={() => setShowPicker(true)}
+                        focusCampaignId={focusCampaignId}
                     />
                 )}
                 {showPicker && !campLocked && (

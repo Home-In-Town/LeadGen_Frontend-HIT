@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 vi.mock('../api', () => ({
   listProducts: vi.fn(),
@@ -47,22 +47,46 @@ describe('BusinessesPage', () => {
 });
 
 describe('LinkedAdCampaigns', () => {
+  const KEY = 'sp_aaaaaaaaaaaaaaaaaaaaaaaa';
+  // Routes mirror the real app enough to see where a click lands.
+  const renderCard = () => render(
+    <MemoryRouter initialEntries={['/businesses/agency/x']}>
+      <Routes>
+        <Route path="/businesses/agency/x" element={<LinkedAdCampaigns entityKey={KEY} noun="agency" />} />
+        <Route path="/integrations/facebook" element={<FbLanding />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  function FbLanding() {
+    const { search } = useLocation();
+    return <div data-testid="fb-page">{search}</div>;
+  }
+
   it('lists only the campaigns linked to this business key', async () => {
     getFBCampaigns.mockResolvedValue({ data: { data: [
-      { campaignId: 'c1', campaignName: 'Agency leads Jan', status: 'ACTIVE', leadsCount: 4, linkedHitProjectId: 'sp_aaaaaaaaaaaaaaaaaaaaaaaa' },
+      { campaignId: 'c1', campaignName: 'Agency leads Jan', status: 'ACTIVE', leadsCount: 4, linkedHitProjectId: KEY },
       { campaignId: 'c2', campaignName: 'Other business', status: 'PAUSED', linkedHitProjectId: 'sp_bbbbbbbbbbbbbbbbbbbbbbbb' },
       { campaignId: 'c3', campaignName: 'Unassigned', status: 'ACTIVE' },
     ] } });
-    render(<LinkedAdCampaigns entityKey="sp_aaaaaaaaaaaaaaaaaaaaaaaa" noun="agency" />);
+    renderCard();
     expect(await screen.findByText('Agency leads Jan')).toBeTruthy();
     expect(screen.queryByText('Other business')).toBeNull();
     expect(screen.queryByText('Unassigned')).toBeNull();
     expect(screen.getByText('1 assigned')).toBeTruthy();
   });
 
+  it('clicking a campaign opens it on the Facebook Ads page', async () => {
+    getFBCampaigns.mockResolvedValue({ data: { data: [
+      { campaignId: 'c 1', campaignName: 'Agency leads Jan', status: 'ACTIVE', linkedHitProjectId: KEY },
+    ] } });
+    renderCard();
+    fireEvent.click(await screen.findByText('Agency leads Jan'));
+    expect((await screen.findByTestId('fb-page')).textContent).toBe('?campaign=c%201');
+  });
+
   it('shows the empty hint when nothing is assigned', async () => {
     getFBCampaigns.mockResolvedValue({ data: { data: [] } });
-    render(<LinkedAdCampaigns entityKey="sp_aaaaaaaaaaaaaaaaaaaaaaaa" noun="agency" />);
+    renderCard();
     expect(await screen.findByText(/No Facebook campaigns assigned to this agency/)).toBeTruthy();
   });
 });
