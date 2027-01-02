@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { listProducts, listHospitals } from '../api';
 import BusinessTabs from '../components/BusinessTabs';
 import { SERVICE_CATEGORY_SET as AGENCY } from '../config/businessCategories';
@@ -13,7 +13,13 @@ const COPY = {
 };
 
 export default function BusinessesPage() {
-  const { type = 'agency' } = useParams();
+  // /businesses/hospital is its own static route (so the hospital editor can sit at
+  // /businesses/hospital/:id), which means there is no `:type` param there. It used to fall
+  // back to 'agency', so the Hospitals tab opened the Agency list and "Add hospital" led to
+  // the agency form. The path says which list this is.
+  const { type: typeParam } = useParams();
+  const { pathname } = useLocation();
+  const type = typeParam || (/^\/businesses\/hospital(\/|$)/.test(pathname) ? 'hospital' : 'agency');
   const navigate = useNavigate();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');

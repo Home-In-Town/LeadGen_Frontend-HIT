@@ -9,6 +9,7 @@ import BusinessTabs from '../components/BusinessTabs';
 import ServiceItemsEditor from '../components/business/ServiceItemsEditor';
 import EntityTemplatesPanel from '../components/business/EntityTemplatesPanel';
 import ImagePicker from '../components/business/ImagePicker';
+import LinkedAdCampaigns from '../components/business/LinkedAdCampaigns';
 import { AGENCY_CATEGORIES, PRODUCT_CATEGORIES } from '../config/businessCategories';
 
 const card = 'rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10 shadow-sm p-5 space-y-4';
@@ -208,6 +209,7 @@ export default function ProductEditorPage() {
         </div>
       </section>
 
+      {!isNew && <LinkedAdCampaigns key={id} entityKey={`sp_${id}`} noun={isAgency ? 'agency' : 'product'} />}
       {!isNew && (
         <EntityTemplatesPanel
           templates={templates}
